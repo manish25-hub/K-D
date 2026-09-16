@@ -1,8 +1,10 @@
 const express = require('express');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const {
   getUserByUsername,
+  verifyUser,
   setUserAdmin,
   getAllRooms,
   getMessages,
@@ -38,6 +40,10 @@ function calculateUploadsSize() {
   return totalBytes;
 }
 
+function generateToken() {
+  return crypto.randomBytes(32).toString('hex');
+}
+
 // Middleware: Authenticate user session
 function getSessionUser(req) {
   const authHeader = req.headers.authorization;
@@ -61,7 +67,37 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// POST /api/admin/verify-passkey
+// POST /api/admin/login: Direct developer portal login with passkey
+router.post('/admin/login', (req, res) => {
+  const { username, password, passkey } = req.body;
+
+  if (!username || !password || !passkey) {
+    return res.status(400).json({ error: 'Username, password, and developer passkey are required' });
+  }
+
+  if (passkey.trim() !== MASTER_DEV_KEY) {
+    return res.status(401).json({ error: 'Invalid developer passkey' });
+  }
+
+  const user = verifyUser(username.trim(), password);
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid username or password' });
+  }
+
+  // Grant admin privileges
+  setUserAdmin(user.username, true);
+
+  const token = generateToken();
+  activeTokens.set(token, { username: user.username, createdAt: Date.now() });
+
+  return res.json({
+    success: true,
+    token,
+    user: { id: user.id, username: user.username, isAdmin: true }
+  });
+});
+
+// POST /api/admin/verify-passkey: Promotes existing logged-in session
 router.post('/admin/verify-passkey', (req, res) => {
   const { passkey } = req.body;
   const user = getSessionUser(req);
@@ -74,7 +110,6 @@ router.post('/admin/verify-passkey', (req, res) => {
     return res.status(401).json({ error: 'Invalid developer passkey' });
   }
 
-  // Grant admin rights to this account
   setUserAdmin(user.username, true);
 
   return res.json({
@@ -98,26 +133,26 @@ router.get('/admin/stats', requireAdmin, (req, res) => {
   });
 });
 
-// GET /api/admin/rooms
+// GET /api/admin/rooms: List all rooms
 router.get('/admin/rooms', requireAdmin, (req, res) => {
   const rooms = getAllRooms();
   return res.json({ success: true, rooms });
 });
 
-// GET /api/admin/rooms/:room/messages
+// GET /api/admin/rooms/:room/messages: Inspect any room's messages
 router.get('/admin/rooms/:room/messages', requireAdmin, (req, res) => {
   const { room } = req.params;
   const messages = getMessages(room);
   return res.json({ success: true, room, messages });
 });
 
-// GET /api/admin/users
+// GET /api/admin/users: Directory of all users
 router.get('/admin/users', requireAdmin, (req, res) => {
   const users = getAllUsers();
   return res.json({ success: true, users });
 });
 
-// DELETE /api/admin/rooms/:room
+// DELETE /api/admin/rooms/:room: Wipe room messages
 router.delete('/admin/rooms/:room', requireAdmin, (req, res) => {
   const { room } = req.params;
   const deleted = deleteRoom(room);

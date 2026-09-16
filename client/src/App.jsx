@@ -13,8 +13,15 @@ import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { StarredBar } from './components/StarredBar';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
+import { AdminLogin } from './components/AdminLogin';
 import { formatDateDivider } from './utils/formatters';
 import { UploadCloud, Search, X } from 'lucide-react';
+
+function checkIsAdminPath() {
+  const path = window.location.pathname;
+  const search = new URLSearchParams(window.location.search);
+  return path === '/admin' || path.startsWith('/admin/') || search.get('admin') !== null || search.get('view') === 'admin';
+}
 
 export default function App() {
   const queryParams = new URLSearchParams(window.location.search);
@@ -27,6 +34,9 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+
+  // Dedicated Admin / Monitor view mode
+  const [isAdminView, setIsAdminView] = useState(() => checkIsAdminPath());
 
   // Mobile view navigation: 'chat' | 'sidebar'
   const [mobileView, setMobileView] = useState('chat');
@@ -41,15 +51,20 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showStarredBar, setShowStarredBar] = useState(true);
 
-  // Admin Console state
-  const [showAdminDashboard, setShowAdminDashboard] = useState(false);
-  const [showPasskeyModal, setShowPasskeyModal] = useState(false);
-
   // Context menu state
   const [contextMenu, setContextMenu] = useState(null); // { x, y, message }
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const messagesEndRef = useRef(null);
+
+  // Browser back/forward button navigation sync
+  useEffect(() => {
+    const handlePopState = () => {
+      setIsAdminView(checkIsAdminPath());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Verify existing token on load
   useEffect(() => {
@@ -81,15 +96,20 @@ export default function App() {
   const { messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
     useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null);
 
-  // Sync URL with room
+  // Sync URL when in regular chat mode
   useEffect(() => {
-    if (room) {
+    if (!isAdminView && room) {
       const url = new URL(window.location);
+      if (url.pathname === '/admin') {
+        url.pathname = '/';
+      }
       url.searchParams.set('room', room);
+      url.searchParams.delete('admin');
+      url.searchParams.delete('view');
       window.history.replaceState({}, '', url);
       localStorage.setItem('kd_room', room);
     }
-  }, [room]);
+  }, [room, isAdminView]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -109,6 +129,16 @@ export default function App() {
     setMobileView('chat');
   };
 
+  const handleAdminDirectLogin = ({ user: authUser, token }) => {
+    setUser(authUser.username);
+    setIsAdmin(true);
+    setAuthToken(token);
+    localStorage.setItem('kd_user', authUser.username);
+    localStorage.setItem('kd_token', token);
+    setIsAuthenticated(true);
+    setIsAdminView(true);
+  };
+
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', {
@@ -122,7 +152,7 @@ export default function App() {
     setUser('');
     setIsAdmin(false);
     setIsAuthenticated(false);
-    setShowAdminDashboard(false);
+    setIsAdminView(false);
     setMobileView('chat');
   };
 
@@ -130,14 +160,17 @@ export default function App() {
     setRoom(newRoom);
     localStorage.setItem('kd_room', newRoom);
     setMobileView('chat');
+    setIsAdminView(false);
   };
 
-  const handleOpenAdmin = () => {
-    if (isAdmin) {
-      setShowAdminDashboard(true);
-    } else {
-      setShowPasskeyModal(true);
-    }
+  const openAdminView = () => {
+    setIsAdminView(true);
+    window.history.pushState({}, '', '/admin');
+  };
+
+  const closeAdminView = () => {
+    setIsAdminView(false);
+    window.history.pushState({}, '', room ? `/?room=${encodeURIComponent(room)}` : '/');
   };
 
   // ── File upload ──
@@ -219,6 +252,40 @@ export default function App() {
     );
   }
 
+  // ── If user is accessing the dedicated /admin link ──
+  if (isAdminView) {
+    if (!isAuthenticated) {
+      return (
+        <AdminLogin
+          onAdminLogin={handleAdminDirectLogin}
+          onGoToChat={closeAdminView}
+        />
+      );
+    }
+
+    if (!isAdmin) {
+      return (
+        <AdminPasskeyModal
+          authToken={authToken}
+          onSuccess={() => setIsAdmin(true)}
+          onClose={closeAdminView}
+        />
+      );
+    }
+
+    return (
+      <AdminDashboard
+        authToken={authToken}
+        onClose={closeAdminView}
+        onJoinRoom={(targetRoom) => {
+          handleChangeRoom(targetRoom);
+          closeAdminView();
+        }}
+      />
+    );
+  }
+
+  // ── Regular chat sign in flow ──
   if (!isAuthenticated) {
     return <AuthModal initialRoom={room} onAuth={handleAuth} />;
   }
@@ -252,7 +319,7 @@ export default function App() {
           isFriendOnline={isFriendOnline}
           onLogout={handleLogout}
           onSelectChat={() => setMobileView('chat')}
-          onOpenAdmin={handleOpenAdmin}
+          onOpenAdmin={openAdminView}
         />
       </div>
 
@@ -268,7 +335,7 @@ export default function App() {
           onToggleSearch={() => setShowSearch((p) => !p)}
           onLogout={handleLogout}
           onBack={() => setMobileView('sidebar')}
-          onOpenAdmin={handleOpenAdmin}
+          onOpenAdmin={openAdminView}
         />
 
         {/* Message search bar */}
@@ -360,28 +427,6 @@ export default function App() {
           messages={messages}
           onClose={() => setShowMediaDrawer(false)}
           onMediaClick={setLightboxMedia}
-        />
-      )}
-
-      {/* Developer Admin Dashboard */}
-      {showAdminDashboard && (
-        <AdminDashboard
-          authToken={authToken}
-          onClose={() => setShowAdminDashboard(false)}
-          onJoinRoom={(r) => { handleChangeRoom(r); setShowAdminDashboard(false); }}
-        />
-      )}
-
-      {/* Admin Passkey Prompt Modal */}
-      {showPasskeyModal && (
-        <AdminPasskeyModal
-          authToken={authToken}
-          onSuccess={(updatedUser) => {
-            setIsAdmin(true);
-            setShowPasskeyModal(false);
-            setShowAdminDashboard(true);
-          }}
-          onClose={() => setShowPasskeyModal(false)}
         />
       )}
 
