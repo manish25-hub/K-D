@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { Sidebar } from './components/Sidebar';
 import { ChatHeader } from './components/ChatHeader';
@@ -7,41 +7,70 @@ import { ChatInput } from './components/ChatInput';
 import { FilePreviewModal } from './components/FilePreviewModal';
 import { MediaLightbox } from './components/MediaLightbox';
 import { MediaDrawer } from './components/MediaDrawer';
-import { JoinModal } from './components/JoinModal';
+import { AuthModal } from './components/AuthModal';
+import { ContextMenu } from './components/ContextMenu';
+import { DeleteConfirmModal } from './components/DeleteConfirmModal';
+import { StarredBar } from './components/StarredBar';
 import { formatDateDivider } from './utils/formatters';
 import { UploadCloud, Search, X } from 'lucide-react';
 
 export default function App() {
-  // Read query params if any
   const queryParams = new URLSearchParams(window.location.search);
   const roomParam = queryParams.get('room');
 
-  const [user, setUser] = useState(() => localStorage.getItem('wa_chat_user') || '');
-  const [room, setRoom] = useState(() => roomParam || localStorage.getItem('wa_chat_room') || 'friends-chat');
-  const [isJoined, setIsJoined] = useState(() => Boolean(localStorage.getItem('wa_chat_user')));
+  // Auth state
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
+  const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
+  const [room, setRoom] = useState(() => roomParam || localStorage.getItem('kd_room') || 'friends-chat');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
+  // Mobile view navigation: 'chat' | 'sidebar'
+  const [mobileView, setMobileView] = useState('chat');
+
+  // UI state
   const [pendingFile, setPendingFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState(null);
   const [showMediaDrawer, setShowMediaDrawer] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-
-  // Search filter
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showStarredBar, setShowStarredBar] = useState(true);
+
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState(null); // { x, y, message }
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const messagesEndRef = useRef(null);
 
-  // Socket hook
-  const {
-    messages,
-    roomUsers,
-    typingUsers,
-    sendMessage,
-    sendTyping,
-    markRead,
-    deleteMessage
-  } = useSocket(isJoined ? room : null, isJoined ? user : null);
+  // Verify existing token on load
+  useEffect(() => {
+    if (authToken) {
+      fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${authToken}` } })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && data.user) {
+            setUser(data.user.username);
+            setIsAuthenticated(true);
+          } else {
+            localStorage.removeItem('kd_token');
+            localStorage.removeItem('kd_user');
+            setAuthToken('');
+            setUser('');
+          }
+          setAuthChecked(true);
+        })
+        .catch(() => {
+          setAuthChecked(true);
+        });
+    } else {
+      setAuthChecked(true);
+    }
+  }, []);
+
+  const { messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
+    useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null);
 
   // Sync URL with room
   useEffect(() => {
@@ -49,7 +78,7 @@ export default function App() {
       const url = new URL(window.location);
       url.searchParams.set('room', room);
       window.history.replaceState({}, '', url);
-      localStorage.setItem('wa_chat_room', room);
+      localStorage.setItem('kd_room', room);
     }
   }, [room]);
 
@@ -58,88 +87,100 @@ export default function App() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleJoin = ({ name, room: selectedRoom }) => {
-    setUser(name);
+  // ── Auth handlers ──
+  const handleAuth = ({ user: authUser, token, room: selectedRoom }) => {
+    setUser(authUser.username);
+    setAuthToken(token);
     setRoom(selectedRoom);
-    localStorage.setItem('wa_chat_user', name);
-    localStorage.setItem('wa_chat_room', selectedRoom);
-    setIsJoined(true);
+    localStorage.setItem('kd_user', authUser.username);
+    localStorage.setItem('kd_token', token);
+    localStorage.setItem('kd_room', selectedRoom);
+    setIsAuthenticated(true);
+    setMobileView('chat');
   };
 
-  const handleChangeUserName = (newName) => {
-    setUser(newName);
-    localStorage.setItem('wa_chat_user', newName);
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      });
+    } catch (e) { /* ignore */ }
+    localStorage.removeItem('kd_token');
+    localStorage.removeItem('kd_user');
+    setAuthToken('');
+    setUser('');
+    setIsAuthenticated(false);
+    setMobileView('chat');
   };
 
   const handleChangeRoom = (newRoom) => {
     setRoom(newRoom);
-    localStorage.setItem('wa_chat_room', newRoom);
+    localStorage.setItem('kd_room', newRoom);
+    setMobileView('chat');
   };
 
-  // Upload file to server and emit socket message
+  // ── File upload ──
   const handleUploadAndSend = async (file, caption = '') => {
     try {
       setIsUploading(true);
       const formData = new FormData();
       formData.append('file', file);
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData
-      });
-
-      if (!res.ok) throw new Error('File upload failed');
-
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
-
-      sendMessage({
-        text: caption,
-        type: data.fileType,
-        fileUrl: data.fileUrl,
-        fileName: data.fileName,
-        fileSize: data.fileSize
-      });
-
+      sendMessage({ text: caption, type: data.fileType, fileUrl: data.fileUrl, fileName: data.fileName, fileSize: data.fileSize });
       setPendingFile(null);
     } catch (err) {
-      console.error('Upload error:', err);
-      alert('Failed to upload file. Please ensure server is running.');
+      alert('Failed to upload file.');
     } finally {
       setIsUploading(false);
     }
   };
 
-  // Voice note upload & send
   const handleAudioRecordSend = async (audioFile) => {
     await handleUploadAndSend(audioFile, '');
   };
 
-  // Drag & drop handlers
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    setIsDragging(true);
+  // ── Context menu ──
+  const handleContextMenu = useCallback((e, message) => {
+    if (e.preventDefault) e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, message });
+  }, []);
+
+  const handleDeleteConfirm = (messageId) => {
+    deleteMessage(messageId);
+    setDeleteTarget(null);
   };
 
-  const handleDragLeave = (e) => {
-    if (e.currentTarget.contains(e.relatedTarget)) return;
-    setIsDragging(false);
-  };
+  const handleToggleStar = useCallback((messageId, starred) => {
+    toggleStar(messageId, starred);
+  }, [toggleStar]);
 
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setPendingFile(e.dataTransfer.files[0]);
+  const scrollToMessage = (msgId) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-2', 'ring-yellow-400/50', 'rounded-lg');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-yellow-400/50', 'rounded-lg'), 2000);
     }
   };
 
-  // Determine other friend in room
+  // ── Drag & drop ──
+  const handleDragOver = (e) => { e.preventDefault(); setIsDragging(true); };
+  const handleDragLeave = (e) => { if (e.currentTarget.contains(e.relatedTarget)) return; setIsDragging(false); };
+  const handleDrop = (e) => {
+    e.preventDefault(); setIsDragging(false);
+    if (e.dataTransfer.files?.[0]) setPendingFile(e.dataTransfer.files[0]);
+  };
+
+  // Derived state
   const otherUsers = roomUsers.filter((u) => u.name !== user);
   const activeFriendName = otherUsers.length > 0 ? otherUsers[0].name : 'Friend';
   const isFriendOnline = otherUsers.length > 0;
   const isFriendTyping = typingUsers.some((u) => u !== user);
+  const starredMessages = messages.filter((m) => m.isStarred && !m.isDeleted);
 
-  // Filter messages by search if active
   const filteredMessages = searchQuery.trim()
     ? messages.filter(
         (m) =>
@@ -148,11 +189,18 @@ export default function App() {
       )
     : messages;
 
-  // Group messages by date for dividers
   let lastDividerDate = '';
 
-  if (!isJoined) {
-    return <JoinModal initialRoom={room} onJoin={handleJoin} />;
+  if (!authChecked) {
+    return (
+      <div className="h-screen w-screen bg-[#0c1317] flex items-center justify-center">
+        <div className="text-[#8696a0] text-sm animate-pulse">Loading K_D ROOM...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <AuthModal initialRoom={room} onAuth={handleAuth} />;
   }
 
   return (
@@ -162,68 +210,86 @@ export default function App() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Drag & Drop Fullscreen Highlight Overlay */}
+      {/* Drag & Drop overlay */}
       {isDragging && (
-        <div className="fixed inset-0 z-40 bg-[#00a884]/20 backdrop-blur-xs border-4 border-dashed border-[#00a884] flex flex-col items-center justify-center pointer-events-none animate-in fade-in">
-          <UploadCloud size={64} className="text-[#00a884] mb-3 animate-bounce" />
-          <p className="text-lg font-bold text-white shadow-sm">Drop file here to send to {activeFriendName}</p>
+        <div className="fixed inset-0 z-50 bg-[#00a884]/20 backdrop-blur-xs border-4 border-dashed border-[#00a884] flex flex-col items-center justify-center pointer-events-none p-4 text-center">
+          <UploadCloud size={56} className="text-[#00a884] mb-3 animate-bounce" />
+          <p className="text-base sm:text-lg font-bold text-white">Drop file to send to {activeFriendName}</p>
           <p className="text-xs text-white/80 mt-1">Photos, videos, audio, and documents supported</p>
         </div>
       )}
 
-      {/* WhatsApp Sidebar */}
-      <Sidebar
-        currentUser={user}
-        onChangeUserName={handleChangeUserName}
-        room={room}
-        onChangeRoom={handleChangeRoom}
-        roomUsers={roomUsers}
-        lastMessage={messages[messages.length - 1]}
-        activeFriendName={activeFriendName}
-        isFriendOnline={isFriendOnline}
-      />
+      {/* Sidebar: Full screen on mobile when mobileView === 'sidebar', standard sidebar on desktop */}
+      <div className={`${mobileView === 'sidebar' ? 'flex' : 'hidden'} md:flex h-full w-full md:w-80 lg:w-96 shrink-0`}>
+        <Sidebar
+          currentUser={user}
+          room={room}
+          onChangeRoom={handleChangeRoom}
+          roomUsers={roomUsers}
+          lastMessage={messages[messages.length - 1]}
+          activeFriendName={activeFriendName}
+          isFriendOnline={isFriendOnline}
+          onLogout={handleLogout}
+          onSelectChat={() => setMobileView('chat')}
+        />
+      </div>
 
-      {/* Main Chat Area */}
-      <main className="flex-1 flex flex-col h-full bg-[#0b141a] relative min-w-0">
+      {/* Main Chat: Full screen on mobile when mobileView === 'chat', flex-1 on desktop */}
+      <main className={`${mobileView === 'chat' ? 'flex' : 'hidden'} md:flex flex-1 flex-col h-full bg-[#0b141a] relative min-w-0`}>
         <ChatHeader
           friendName={activeFriendName}
           isFriendOnline={isFriendOnline}
           isFriendTyping={isFriendTyping}
           room={room}
-          onToggleMediaDrawer={() => setShowMediaDrawer((prev) => !prev)}
-          onToggleSearch={() => setShowSearch((prev) => !prev)}
+          onToggleMediaDrawer={() => setShowMediaDrawer((p) => !p)}
+          onToggleSearch={() => setShowSearch((p) => !p)}
+          onLogout={handleLogout}
+          onBack={() => setMobileView('sidebar')}
         />
 
-        {/* Message Search Bar */}
+        {/* Message search bar */}
         {showSearch && (
-          <div className="bg-[#111b21] px-4 py-2 border-b border-[#222e35] flex items-center gap-2 z-10 animate-in slide-in-from-top-2">
-            <Search size={16} className="text-[#8696a0]" />
+          <div className="bg-[#111b21] px-3 sm:px-4 py-2 border-b border-[#222e35] flex items-center gap-2 z-10 animate-in slide-in-from-top-1">
+            <Search size={16} className="text-[#8696a0] shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search in chat..."
               autoFocus
-              className="flex-1 bg-transparent text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
+              className="flex-1 bg-transparent text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="text-[#8696a0] hover:text-[#e9edef]">
+              <button onClick={() => setSearchQuery('')} className="p-1 text-[#8696a0] hover:text-[#e9edef]">
                 <X size={15} />
               </button>
             )}
           </div>
         )}
 
-        {/* Messages Feed with WhatsApp Doodle Background */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-12 py-4 wa-chat-bg">
+        {/* Pinned Starred Bar */}
+        {showStarredBar && starredMessages.length > 0 && (
+          <StarredBar
+            starredMessages={starredMessages}
+            onScrollToMessage={scrollToMessage}
+            onClose={() => setShowStarredBar(false)}
+          />
+        )}
+
+        {/* Message Feed */}
+        <div
+          className="flex-1 overflow-y-auto px-2.5 sm:px-8 md:px-12 py-3 sm:py-4 wa-chat-bg"
+          onClick={() => {
+            setContextMenu(null);
+            if (!showStarredBar && starredMessages.length > 0) setShowStarredBar(true);
+          }}
+        >
           {filteredMessages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6">
-              <div className="bg-[#182229] border border-[#222e35] rounded-2xl p-6 max-w-sm shadow-xl">
-                <p className="text-sm font-semibold text-[#e9edef] mb-1">
-                  Welcome to {room}!
-                </p>
+            <div className="h-full flex flex-col items-center justify-center text-center p-4">
+              <div className="bg-[#182229] border border-[#222e35] rounded-2xl p-5 sm:p-6 max-w-sm shadow-xl">
+                <p className="text-sm font-semibold text-[#e9edef] mb-1">Welcome to K_D ROOM!</p>
                 <p className="text-xs text-[#8696a0] leading-relaxed">
-                  Send a message, photo, voice note, or drop a document to start the conversation with your friend.
+                  Send a message, photo, voice note, or drop a file to start chatting with your friend.
                 </p>
               </div>
             </div>
@@ -236,18 +302,17 @@ export default function App() {
               return (
                 <React.Fragment key={msg.id}>
                   {showDivider && (
-                    <div className="flex justify-center my-3">
-                      <span className="bg-[#182229] border border-[#222e35] text-[11px] font-medium text-[#8696a0] px-3 py-1 rounded-lg uppercase tracking-wider shadow-xs">
+                    <div className="flex justify-center my-2.5 sm:my-3">
+                      <span className="bg-[#182229] border border-[#222e35] text-[10px] sm:text-[11px] font-medium text-[#8696a0] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg uppercase tracking-wider shadow-xs">
                         {divider}
                       </span>
                     </div>
                   )}
-
                   <MessageBubble
                     message={msg}
                     currentUser={user}
                     onMediaClick={setLightboxMedia}
-                    onDelete={deleteMessage}
+                    onContextMenu={handleContextMenu}
                   />
                 </React.Fragment>
               );
@@ -256,7 +321,7 @@ export default function App() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Chat Input Bar */}
+        {/* Input Bar */}
         <ChatInput
           onSendMessage={sendMessage}
           onFileSelect={setPendingFile}
@@ -274,7 +339,7 @@ export default function App() {
         />
       )}
 
-      {/* File Pre-send Preview Modal */}
+      {/* Pre-send File Preview Modal */}
       {pendingFile && (
         <FilePreviewModal
           file={pendingFile}
@@ -284,11 +349,33 @@ export default function App() {
         />
       )}
 
-      {/* Media Fullscreen Lightbox */}
+      {/* Fullscreen Lightbox */}
       {lightboxMedia && (
         <MediaLightbox
           media={lightboxMedia}
           onClose={() => setLightboxMedia(null)}
+        />
+      )}
+
+      {/* Right-Click Context Menu */}
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          message={contextMenu.message}
+          currentUser={user}
+          onClose={() => setContextMenu(null)}
+          onDelete={(msg) => { setDeleteTarget(msg); setContextMenu(null); }}
+          onToggleStar={handleToggleStar}
+        />
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <DeleteConfirmModal
+          message={deleteTarget}
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => setDeleteTarget(null)}
         />
       )}
     </div>

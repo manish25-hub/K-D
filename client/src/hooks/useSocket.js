@@ -11,11 +11,7 @@ export function useSocket(room, username) {
   useEffect(() => {
     if (!room || !username) return;
 
-    // Connect to Socket.IO backend via Vite proxy
-    const socket = io({
-      transports: ['websocket', 'polling'],
-      autoConnect: true
-    });
+    const socket = io({ transports: ['websocket', 'polling'], autoConnect: true });
     socketRef.current = socket;
 
     socket.on('connect', () => {
@@ -23,104 +19,71 @@ export function useSocket(room, username) {
       socket.emit('join_room', { room, user: username });
     });
 
-    socket.on('disconnect', () => {
-      setIsConnected(false);
-    });
+    socket.on('disconnect', () => setIsConnected(false));
 
-    // Existing chat history on initial join
-    socket.on('chat_history', (history) => {
-      setMessages(history || []);
-    });
+    socket.on('chat_history', (history) => setMessages(history || []));
 
-    // Real-time incoming message
     socket.on('receive_message', (msg) => {
       setMessages((prev) => [...prev, msg]);
-
-      // If we received a message from someone else in this room, automatically send mark_read
       if (msg.sender !== username) {
         socket.emit('mark_read', { room, user: username });
       }
     });
 
-    // Active room participants
-    socket.on('room_users', (users) => {
-      setRoomUsers(users || []);
-    });
+    socket.on('room_users', (users) => setRoomUsers(users || []));
 
-    // Typing notifications
     socket.on('user_typing', ({ user, isTyping }) => {
       setTypingUsers((prev) => {
-        if (isTyping) {
-          if (!prev.includes(user)) return [...prev, user];
-          return prev;
-        } else {
-          return prev.filter((u) => u !== user);
-        }
+        if (isTyping) return prev.includes(user) ? prev : [...prev, user];
+        return prev.filter((u) => u !== user);
       });
     });
 
-    // Messages marked as read (ticks turn blue)
     socket.on('messages_read', () => {
-      setMessages((prev) =>
-        prev.map((m) => (m.status !== 'read' ? { ...m, status: 'read' } : m))
-      );
+      setMessages((prev) => prev.map((m) => (m.status !== 'read' ? { ...m, status: 'read' } : m)));
     });
 
-    // Message deleted
-    socket.on('message_deleted', ({ messageId }) => {
-      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    // Soft delete: mark message as deleted instead of removing
+    socket.on('message_deleted', ({ messageId, deletedBy }) => {
+      setMessages((prev) => prev.map((m) =>
+        m.id === messageId ? { ...m, isDeleted: true, deletedBy } : m
+      ));
     });
 
-    return () => {
-      socket.disconnect();
-    };
+    // Star toggle
+    socket.on('message_starred', ({ messageId, starredBy, starred }) => {
+      setMessages((prev) => prev.map((m) =>
+        m.id === messageId ? { ...m, isStarred: starred, starredBy: starred ? starredBy : null } : m
+      ));
+    });
+
+    return () => { socket.disconnect(); };
   }, [room, username]);
 
-  const sendMessage = useCallback(
-    (msgData) => {
-      if (!socketRef.current || !room || !username) return;
-      socketRef.current.emit('send_message', {
-        room,
-        sender: username,
-        ...msgData
-      });
-    },
-    [room, username]
-  );
+  const sendMessage = useCallback((msgData) => {
+    if (!socketRef.current || !room || !username) return;
+    socketRef.current.emit('send_message', { room, sender: username, ...msgData });
+  }, [room, username]);
 
-  const sendTyping = useCallback(
-    (isTyping) => {
-      if (!socketRef.current || !room || !username) return;
-      if (isTyping) {
-        socketRef.current.emit('typing_start', { room, user: username });
-      } else {
-        socketRef.current.emit('typing_stop', { room, user: username });
-      }
-    },
-    [room, username]
-  );
+  const sendTyping = useCallback((isTyping) => {
+    if (!socketRef.current || !room || !username) return;
+    socketRef.current.emit(isTyping ? 'typing_start' : 'typing_stop', { room, user: username });
+  }, [room, username]);
 
   const markRead = useCallback(() => {
     if (!socketRef.current || !room || !username) return;
     socketRef.current.emit('mark_read', { room, user: username });
   }, [room, username]);
 
-  const deleteMessage = useCallback(
-    (messageId) => {
-      if (!socketRef.current || !room) return;
-      socketRef.current.emit('delete_message', { room, messageId });
-    },
-    [room]
-  );
+  const deleteMessage = useCallback((messageId) => {
+    if (!socketRef.current || !room) return;
+    socketRef.current.emit('delete_message', { room, messageId, user: username });
+  }, [room, username]);
 
-  return {
-    isConnected,
-    messages,
-    roomUsers,
-    typingUsers,
-    sendMessage,
-    sendTyping,
-    markRead,
-    deleteMessage
-  };
+  const toggleStar = useCallback((messageId, starred) => {
+    if (!socketRef.current || !room) return;
+    socketRef.current.emit('toggle_star', { room, messageId, user: username, starred });
+  }, [room, username]);
+
+  return { isConnected, messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar };
 }

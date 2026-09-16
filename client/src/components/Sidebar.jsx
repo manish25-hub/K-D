@@ -1,32 +1,19 @@
 import React, { useState } from 'react';
-import {
-  Users,
-  Copy,
-  Check,
-  Edit2,
-  Share2,
-  ShieldCheck,
-  MessageSquare,
-  Image,
-  FileText,
-  Music,
-  ExternalLink
-} from 'lucide-react';
+import { Users, Copy, Check, Share2, ShieldCheck, MessageSquare, LogOut, ChevronRight } from 'lucide-react';
 import { getAvatarColor, getInitials, formatTime } from '../utils/formatters';
 
 export function Sidebar({
   currentUser,
-  onChangeUserName,
   room,
   onChangeRoom,
   roomUsers,
   lastMessage,
   activeFriendName,
-  isFriendOnline
+  isFriendOnline,
+  onLogout,
+  onSelectChat
 }) {
   const [isCopied, setIsCopied] = useState(false);
-  const [isEditingUser, setIsEditingUser] = useState(false);
-  const [userNameInput, setUserNameInput] = useState(currentUser);
   const [isChangingRoom, setIsChangingRoom] = useState(false);
   const [roomInput, setRoomInput] = useState(room);
 
@@ -35,14 +22,6 @@ export function Sidebar({
     navigator.clipboard.writeText(url);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2500);
-  };
-
-  const handleSaveUserName = (e) => {
-    e.preventDefault();
-    if (userNameInput.trim()) {
-      onChangeUserName(userNameInput.trim());
-      setIsEditingUser(false);
-    }
   };
 
   const handleSaveRoom = (e) => {
@@ -55,6 +34,7 @@ export function Sidebar({
 
   const getLastMessageSnippet = () => {
     if (!lastMessage) return 'No messages yet. Say hi!';
+    if (lastMessage.isDeleted) return '🚫 This message was deleted';
     if (lastMessage.type === 'image') return '📷 Photo';
     if (lastMessage.type === 'video') return '🎥 Video';
     if (lastMessage.type === 'audio') return '🎤 Voice message';
@@ -63,66 +43,46 @@ export function Sidebar({
   };
 
   return (
-    <aside className="w-80 md:w-96 h-full bg-[#111b21] border-r border-[#222e35] flex flex-col shrink-0 select-none">
-      {/* Top Header: Current User */}
-      <div className="h-16 bg-[#202c33] px-4 flex items-center justify-between border-b border-[#2a3942]">
+    <aside className="w-full md:w-80 lg:w-96 h-full bg-[#111b21] border-r border-[#222e35] flex flex-col shrink-0 select-none">
+      {/* Header */}
+      <div className="h-16 bg-[#202c33] px-3 sm:px-4 flex items-center justify-between border-b border-[#2a3942]">
         <div className="flex items-center gap-3">
-          <div
-            className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-white text-sm shadow-sm ${getAvatarColor(
-              currentUser
-            )}`}
-          >
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-white text-sm shadow-sm ${getAvatarColor(currentUser)}`}>
             {getInitials(currentUser)}
           </div>
-
-          {isEditingUser ? (
-            <form onSubmit={handleSaveUserName} className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={userNameInput}
-                onChange={(e) => setUserNameInput(e.target.value)}
-                autoFocus
-                className="bg-[#111b21] text-xs text-[#e9edef] px-2 py-1 rounded border border-[#00a884] focus:outline-none w-28"
-              />
-              <button
-                type="submit"
-                className="text-[#00a884] hover:text-[#029071] p-1 text-xs font-semibold"
-              >
-                Save
-              </button>
-            </form>
-          ) : (
-            <div className="flex items-center gap-1.5 group cursor-pointer" onClick={() => setIsEditingUser(true)}>
-              <span className="font-semibold text-sm text-[#e9edef] truncate max-w-[120px]">
-                {currentUser}
-              </span>
-              <Edit2 size={13} className="text-[#8696a0] opacity-0 group-hover:opacity-100 transition-opacity" />
-            </div>
-          )}
+          <div className="flex flex-col">
+            <span className="font-semibold text-sm text-[#e9edef] truncate max-w-[130px]">{currentUser}</span>
+            <span className="text-[10px] text-[#00a884] font-medium tracking-wide">K_D ROOM</span>
+          </div>
         </div>
 
-        {/* Room Link Share button */}
-        <button
-          onClick={copyRoomLink}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-            isCopied
-              ? 'bg-[#00a884] text-white shadow-sm'
-              : 'bg-[#2a3942] text-[#e9edef] hover:bg-[#32434e]'
-          }`}
-          title="Copy invite link to share with your friend"
-        >
-          {isCopied ? <Check size={14} /> : <Share2 size={14} />}
-          <span>{isCopied ? 'Link Copied!' : 'Invite'}</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={copyRoomLink}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all active:scale-95 ${
+              isCopied ? 'bg-[#00a884] text-white shadow-sm' : 'bg-[#2a3942] text-[#e9edef] hover:bg-[#32434e]'
+            }`}
+            title="Copy invite link"
+          >
+            {isCopied ? <Check size={14} /> : <Share2 size={14} />}
+            <span>{isCopied ? 'Copied!' : 'Invite'}</span>
+          </button>
+
+          <button
+            onClick={onLogout}
+            className="p-2 hover:bg-red-500/20 text-[#8696a0] hover:text-red-400 rounded-full transition-colors"
+            title="Log Out"
+          >
+            <LogOut size={17} />
+          </button>
+        </div>
       </div>
 
-      {/* Room Badge Banner */}
+      {/* Room Badge */}
       <div className="bg-[#182229] px-4 py-3 border-b border-[#222e35] flex items-center justify-between text-xs text-[#8696a0]">
         <div className="flex items-center gap-2 truncate">
           <MessageSquare size={14} className="text-[#00a884] shrink-0" />
-          <span className="truncate">
-            Room: <strong className="text-[#e9edef] font-mono">{room}</strong>
-          </span>
+          <span className="truncate">Room: <strong className="text-[#e9edef] font-mono">{room}</strong></span>
         </div>
 
         {isChangingRoom ? (
@@ -131,9 +91,10 @@ export function Sidebar({
               type="text"
               value={roomInput}
               onChange={(e) => setRoomInput(e.target.value)}
-              className="bg-[#111b21] text-xs text-[#e9edef] px-2 py-0.5 rounded border border-[#00a884] w-20"
+              className="bg-[#111b21] text-xs text-[#e9edef] px-2 py-0.5 rounded border border-[#00a884] w-24 focus:outline-none"
+              autoFocus
             />
-            <button type="submit" className="text-[#00a884] font-semibold text-xs">OK</button>
+            <button type="submit" className="text-[#00a884] font-semibold text-xs px-1">OK</button>
           </form>
         ) : (
           <button
@@ -145,19 +106,18 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Primary Chat Conversation Item */}
+      {/* Chat Thread Item */}
       <div className="flex-1 overflow-y-auto">
-        <div className="px-3 py-2 text-[11px] font-semibold tracking-wider text-[#00a884] uppercase">
-          Chats
+        <div className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[#00a884] uppercase">
+          Active Chat
         </div>
 
-        <div className="flex items-center gap-3 px-4 py-3 bg-[#202c33]/70 hover:bg-[#202c33] cursor-pointer transition-colors border-l-4 border-[#00a884]">
+        <div
+          onClick={onSelectChat}
+          className="flex items-center gap-3 px-4 py-3.5 bg-[#202c33]/70 hover:bg-[#202c33] active:bg-[#202c33] cursor-pointer transition-colors border-l-4 border-[#00a884]"
+        >
           <div className="relative shrink-0">
-            <div
-              className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white shadow-sm ${getAvatarColor(
-                activeFriendName || 'Friend'
-              )}`}
-            >
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white shadow-sm ${getAvatarColor(activeFriendName || 'Friend')}`}>
               {getInitials(activeFriendName || 'Friend')}
             </div>
             {isFriendOnline && (
@@ -176,34 +136,31 @@ export function Sidebar({
                 </span>
               )}
             </div>
-
-            <p className="text-xs text-[#8696a0] truncate flex items-center gap-1">
-              {getLastMessageSnippet()}
+            <p className="text-xs text-[#8696a0] truncate flex items-center justify-between">
+              <span className="truncate">{getLastMessageSnippet()}</span>
+              <ChevronRight size={14} className="text-[#8696a0] md:hidden shrink-0 ml-1" />
             </p>
           </div>
         </div>
 
-        {/* Room Participants Section */}
-        <div className="mt-4">
-          <div className="px-3 py-2 text-[11px] font-semibold tracking-wider text-[#8696a0] uppercase flex items-center justify-between">
+        {/* Participants Section */}
+        <div className="mt-5">
+          <div className="px-4 py-2 text-[11px] font-semibold tracking-wider text-[#8696a0] uppercase flex items-center justify-between">
             <span>Online In Room ({roomUsers.length})</span>
             <Users size={14} />
           </div>
 
-          <div className="space-y-0.5 px-2">
+          <div className="space-y-1 px-3">
             {roomUsers.map((u) => (
               <div
                 key={u.id}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[#202c33]/40 text-xs text-[#e9edef]"
+                onClick={onSelectChat}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[#202c33]/40 active:bg-[#202c33]/60 cursor-pointer text-xs text-[#e9edef]"
               >
-                <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${getAvatarColor(
-                    u.name
-                  )}`}
-                >
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${getAvatarColor(u.name)}`}>
                   {getInitials(u.name)}
                 </div>
-                <span className="truncate flex-1">{u.name}</span>
+                <span className="truncate flex-1 font-medium">{u.name}</span>
                 {u.name === currentUser && (
                   <span className="text-[10px] text-[#8696a0] bg-[#2a3942] px-1.5 py-0.5 rounded">You</span>
                 )}
@@ -213,18 +170,18 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Quick Connection Help Card */}
-        <div className="mx-3 mt-6 p-3.5 bg-[#182229] rounded-xl border border-[#222e35] text-xs space-y-2">
+        {/* Help Card */}
+        <div className="mx-3 mt-6 p-4 bg-[#182229] rounded-xl border border-[#222e35] text-xs space-y-2">
           <div className="flex items-center gap-2 text-[#00a884] font-medium">
             <ShieldCheck size={16} />
-            <span>Private 1-on-1 Chat</span>
+            <span>K_D ROOM - Private Chat</span>
           </div>
           <p className="text-[#8696a0] text-[11px] leading-relaxed">
-            Send the room link to your friend. Both of you will instantly connect to this room and can send images, videos, audio notes, and files without limits!
+            Send the room link to your friend to connect instantly. Text, voice notes, photos, and files are shared in real time.
           </p>
           <button
             onClick={copyRoomLink}
-            className="w-full flex items-center justify-center gap-1.5 bg-[#00a884]/20 hover:bg-[#00a884]/30 text-[#00a884] font-medium py-1.5 rounded-lg transition-colors text-xs"
+            className="w-full flex items-center justify-center gap-1.5 bg-[#00a884]/20 hover:bg-[#00a884]/30 text-[#00a884] font-medium py-2 rounded-lg transition-colors text-xs active:scale-[0.99]"
           >
             <Copy size={13} />
             <span>Copy Chat Invite Link</span>
