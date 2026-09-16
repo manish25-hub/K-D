@@ -1,0 +1,19 @@
+{
+  "name": "whatsapp-web-chat",
+  "version": "1.0.0",
+  "description": "A WhatsApp-inspired web chat application for friends with multi-format file sharing and voice notes",
+  "scripts": {
+    "dev:server": "cd server && npm run start",
+    "dev:client": "cd client && npm run dev",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "start": "cd server && npm start",
+    "tunnel": ".\\tools\\cloudflared.exe tunnel --url http://localhost:5000",
+    "build": "cd client && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "localtunnel": "^2.0.2"
+  }
+}
