@@ -16,7 +16,7 @@ const { activeTokens } = require('./auth');
 
 const router = express.Router();
 
-const MASTER_DEV_KEY = process.env.ADMIN_PASSKEY || 'kd_dev_admin_2026';
+const MASTER_DEV_KEY = process.env.ADMIN_PASSKEY || 'master-25';
 
 function formatBytes(bytes) {
   if (!bytes || bytes === 0) return '0 B';
