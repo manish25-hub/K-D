@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const uploadRoutes = require('./routes/upload');
 const authRoutes = require('./routes/auth');
+const adminRoutes = require('./routes/admin');
 const { setupSocketIO } = require('./socket');
 
 const app = express();
@@ -21,6 +22,7 @@ app.use('/uploads', express.static(uploadsDir, {
 }));
 
 app.use('/api', authRoutes);
+app.use('/api', adminRoutes);
 app.use('/api', uploadRoutes);
 
 app.get('/api/health', (req, res) => {

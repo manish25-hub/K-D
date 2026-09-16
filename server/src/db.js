@@ -21,6 +21,7 @@ db.exec(`
     username TEXT UNIQUE COLLATE NOCASE NOT NULL,
     password_hash TEXT NOT NULL,
     salt TEXT NOT NULL,
+    is_admin INTEGER DEFAULT 0,
     created_at INTEGER NOT NULL
   );
 
@@ -46,7 +47,10 @@ db.exec(`
   ON messages(room, timestamp ASC);
 `);
 
-// Migrate existing messages table if columns are missing
+// Migrations
+try {
+  db.exec(`ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0`);
+} catch (e) { /* column already exists */ }
 try {
   db.exec(`ALTER TABLE messages ADD COLUMN is_deleted INTEGER DEFAULT 0`);
 } catch (e) { /* column already exists */ }
@@ -73,9 +77,9 @@ function createUser(username, password) {
   const created_at = Date.now();
 
   try {
-    db.prepare(`INSERT INTO users (id, username, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)`)
+    db.prepare(`INSERT INTO users (id, username, password_hash, salt, is_admin, created_at) VALUES (?, ?, ?, ?, 0, ?)`)
       .run(id, username, password_hash, salt, created_at);
-    return { id, username };
+    return { id, username, isAdmin: false };
   } catch (err) {
     if (err.message.includes('UNIQUE')) {
       return null; // username taken
@@ -90,14 +94,29 @@ function verifyUser(username, password) {
 
   const hash = hashPassword(password, row.salt);
   if (hash === row.password_hash) {
-    return { id: row.id, username: row.username };
+    return {
+      id: row.id,
+      username: row.username,
+      isAdmin: row.is_admin === 1
+    };
   }
   return null;
 }
 
 function getUserByUsername(username) {
-  const row = db.prepare(`SELECT id, username FROM users WHERE username = ?`).get(username);
-  return row || null;
+  const row = db.prepare(`SELECT id, username, is_admin, created_at FROM users WHERE username = ?`).get(username);
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    isAdmin: row.is_admin === 1,
+    createdAt: row.created_at
+  };
+}
+
+function setUserAdmin(username, isAdmin = true) {
+  return db.prepare(`UPDATE users SET is_admin = ? WHERE username = ? COLLATE NOCASE`)
+    .run(isAdmin ? 1 : 0, username).changes > 0;
 }
 
 // ─── MESSAGES ───────────────────────────────────────
@@ -213,14 +232,85 @@ function getMessage(id) {
   };
 }
 
+// ─── ADMIN QUERIES ──────────────────────────────────
+
+function getAllRooms() {
+  const rows = db.prepare(`
+    SELECT 
+      room,
+      COUNT(*) as message_count,
+      COUNT(CASE WHEN is_deleted = 0 AND file_url IS NOT NULL THEN 1 END) as file_count,
+      COUNT(DISTINCT sender) as user_count,
+      MAX(timestamp) as last_active
+    FROM messages
+    GROUP BY room
+    ORDER BY last_active DESC
+  `).all();
+
+  return rows.map(r => ({
+    room: r.room,
+    messageCount: r.message_count,
+    fileCount: r.file_count,
+    userCount: r.user_count,
+    lastActive: r.last_active
+  }));
+}
+
+function getAllUsers() {
+  const rows = db.prepare(`
+    SELECT 
+      u.id,
+      u.username,
+      u.is_admin,
+      u.created_at,
+      (SELECT COUNT(*) FROM messages WHERE sender = u.username COLLATE NOCASE) as message_count
+    FROM users u
+    ORDER BY u.created_at DESC
+  `).all();
+
+  return rows.map(r => ({
+    id: r.id,
+    username: r.username,
+    isAdmin: r.is_admin === 1,
+    createdAt: r.created_at,
+    messageCount: r.message_count
+  }));
+}
+
+function getSystemStats() {
+  const stats = db.prepare(`
+    SELECT 
+      (SELECT COUNT(DISTINCT room) FROM messages) as total_rooms,
+      (SELECT COUNT(*) FROM users) as total_users,
+      (SELECT COUNT(*) FROM messages) as total_messages,
+      (SELECT COUNT(*) FROM messages WHERE file_url IS NOT NULL AND is_deleted = 0) as total_files
+  `).get();
+
+  return {
+    totalRooms: stats.total_rooms || 0,
+    totalUsers: stats.total_users || 0,
+    totalMessages: stats.total_messages || 0,
+    totalFiles: stats.total_files || 0
+  };
+}
+
+function deleteRoom(room) {
+  return db.prepare(`DELETE FROM messages WHERE room = ?`).run(room).changes;
+}
+
 module.exports = {
   createUser,
   verifyUser,
   getUserByUsername,
+  setUserAdmin,
   saveMessage,
   getMessages,
   markMessagesAsRead,
   softDeleteMessage,
   toggleStarMessage,
-  getMessage
+  getMessage,
+  getAllRooms,
+  getAllUsers,
+  getSystemStats,
+  deleteRoom
 };

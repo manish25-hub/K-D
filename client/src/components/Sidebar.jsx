@@ -4,6 +4,7 @@ import { getAvatarColor, getInitials, formatTime } from '../utils/formatters';
 
 export function Sidebar({
   currentUser,
+  isAdmin,
   room,
   onChangeRoom,
   roomUsers,
@@ -11,7 +12,8 @@ export function Sidebar({
   activeFriendName,
   isFriendOnline,
   onLogout,
-  onSelectChat
+  onSelectChat,
+  onOpenAdmin
 }) {
   const [isCopied, setIsCopied] = useState(false);
   const [isChangingRoom, setIsChangingRoom] = useState(false);
@@ -52,11 +54,30 @@ export function Sidebar({
           </div>
           <div className="flex flex-col">
             <span className="font-semibold text-sm text-[#e9edef] truncate max-w-[130px]">{currentUser}</span>
-            <span className="text-[10px] text-[#00a884] font-medium tracking-wide">K_D ROOM</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] text-[#00a884] font-medium tracking-wide">K_D ROOM</span>
+              {isAdmin && (
+                <span className="text-[9px] bg-purple-500/20 text-purple-300 font-bold px-1 rounded">DEV</span>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          {onOpenAdmin && (
+            <button
+              onClick={onOpenAdmin}
+              className={`p-2 rounded-full transition-colors ${
+                isAdmin
+                  ? 'text-purple-400 hover:bg-purple-500/20 hover:text-purple-300'
+                  : 'text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef]'
+              }`}
+              title={isAdmin ? "Open Developer Console" : "Developer Access"}
+            >
+              <ShieldCheck size={18} />
+            </button>
+          )}
+
           <button
             onClick={copyRoomLink}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all active:scale-95 ${

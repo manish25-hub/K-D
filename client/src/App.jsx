@@ -11,6 +11,8 @@ import { AuthModal } from './components/AuthModal';
 import { ContextMenu } from './components/ContextMenu';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { StarredBar } from './components/StarredBar';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { formatDateDivider } from './utils/formatters';
 import { UploadCloud, Search, X } from 'lucide-react';
 
@@ -22,6 +24,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
   const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
   const [room, setRoom] = useState(() => roomParam || localStorage.getItem('kd_room') || 'friends-chat');
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -38,6 +41,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showStarredBar, setShowStarredBar] = useState(true);
 
+  // Admin Console state
+  const [showAdminDashboard, setShowAdminDashboard] = useState(false);
+  const [showPasskeyModal, setShowPasskeyModal] = useState(false);
+
   // Context menu state
   const [contextMenu, setContextMenu] = useState(null); // { x, y, message }
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -52,12 +59,14 @@ export default function App() {
         .then(data => {
           if (data.success && data.user) {
             setUser(data.user.username);
+            setIsAdmin(Boolean(data.user.isAdmin));
             setIsAuthenticated(true);
           } else {
             localStorage.removeItem('kd_token');
             localStorage.removeItem('kd_user');
             setAuthToken('');
             setUser('');
+            setIsAdmin(false);
           }
           setAuthChecked(true);
         })
@@ -90,6 +99,7 @@ export default function App() {
   // ── Auth handlers ──
   const handleAuth = ({ user: authUser, token, room: selectedRoom }) => {
     setUser(authUser.username);
+    setIsAdmin(Boolean(authUser.isAdmin));
     setAuthToken(token);
     setRoom(selectedRoom);
     localStorage.setItem('kd_user', authUser.username);
@@ -110,7 +120,9 @@ export default function App() {
     localStorage.removeItem('kd_user');
     setAuthToken('');
     setUser('');
+    setIsAdmin(false);
     setIsAuthenticated(false);
+    setShowAdminDashboard(false);
     setMobileView('chat');
   };
 
@@ -118,6 +130,14 @@ export default function App() {
     setRoom(newRoom);
     localStorage.setItem('kd_room', newRoom);
     setMobileView('chat');
+  };
+
+  const handleOpenAdmin = () => {
+    if (isAdmin) {
+      setShowAdminDashboard(true);
+    } else {
+      setShowPasskeyModal(true);
+    }
   };
 
   // ── File upload ──
@@ -219,10 +239,11 @@ export default function App() {
         </div>
       )}
 
-      {/* Sidebar: Full screen on mobile when mobileView === 'sidebar', standard sidebar on desktop */}
+      {/* Sidebar */}
       <div className={`${mobileView === 'sidebar' ? 'flex' : 'hidden'} md:flex h-full w-full md:w-80 lg:w-96 shrink-0`}>
         <Sidebar
           currentUser={user}
+          isAdmin={isAdmin}
           room={room}
           onChangeRoom={handleChangeRoom}
           roomUsers={roomUsers}
@@ -231,20 +252,23 @@ export default function App() {
           isFriendOnline={isFriendOnline}
           onLogout={handleLogout}
           onSelectChat={() => setMobileView('chat')}
+          onOpenAdmin={handleOpenAdmin}
         />
       </div>
 
-      {/* Main Chat: Full screen on mobile when mobileView === 'chat', flex-1 on desktop */}
+      {/* Main Chat */}
       <main className={`${mobileView === 'chat' ? 'flex' : 'hidden'} md:flex flex-1 flex-col h-full bg-[#0b141a] relative min-w-0`}>
         <ChatHeader
           friendName={activeFriendName}
           isFriendOnline={isFriendOnline}
           isFriendTyping={isFriendTyping}
           room={room}
+          isAdmin={isAdmin}
           onToggleMediaDrawer={() => setShowMediaDrawer((p) => !p)}
           onToggleSearch={() => setShowSearch((p) => !p)}
           onLogout={handleLogout}
           onBack={() => setMobileView('sidebar')}
+          onOpenAdmin={handleOpenAdmin}
         />
 
         {/* Message search bar */}
@@ -336,6 +360,28 @@ export default function App() {
           messages={messages}
           onClose={() => setShowMediaDrawer(false)}
           onMediaClick={setLightboxMedia}
+        />
+      )}
+
+      {/* Developer Admin Dashboard */}
+      {showAdminDashboard && (
+        <AdminDashboard
+          authToken={authToken}
+          onClose={() => setShowAdminDashboard(false)}
+          onJoinRoom={(r) => { handleChangeRoom(r); setShowAdminDashboard(false); }}
+        />
+      )}
+
+      {/* Admin Passkey Prompt Modal */}
+      {showPasskeyModal && (
+        <AdminPasskeyModal
+          authToken={authToken}
+          onSuccess={(updatedUser) => {
+            setIsAdmin(true);
+            setShowPasskeyModal(false);
+            setShowAdminDashboard(true);
+          }}
+          onClose={() => setShowPasskeyModal(false)}
         />
       )}
 

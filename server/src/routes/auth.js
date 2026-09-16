@@ -4,7 +4,7 @@ const { createUser, verifyUser, getUserByUsername } = require('../db');
 
 const router = express.Router();
 
-// Simple token store (in production use JWT or sessions)
+// Simple in-memory token store
 const activeTokens = new Map(); // token -> { username, createdAt }
 
 function generateToken() {
@@ -38,7 +38,7 @@ router.post('/auth/register', (req, res) => {
   return res.json({
     success: true,
     token,
-    user: { id: user.id, username: user.username }
+    user: { id: user.id, username: user.username, isAdmin: false }
   });
 });
 
@@ -61,7 +61,7 @@ router.post('/auth/login', (req, res) => {
   return res.json({
     success: true,
     token,
-    user: { id: user.id, username: user.username }
+    user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
   });
 });
 
@@ -84,7 +84,10 @@ router.get('/auth/me', (req, res) => {
     return res.status(401).json({ error: 'User not found' });
   }
 
-  return res.json({ success: true, user });
+  return res.json({
+    success: true,
+    user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
+  });
 });
 
 // POST /api/auth/logout
@@ -98,3 +101,4 @@ router.post('/auth/logout', (req, res) => {
 });
 
 module.exports = router;
+module.exports.activeTokens = activeTokens;
