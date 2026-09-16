@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: k-d-room
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: ADMIN_PASSKEY
+        value: master-25
+      - key: NODE_ENV
+        value: production
