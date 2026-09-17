@@ -1,5 +1,11 @@
 const { v4: uuidv4 } = require('uuid');
-const { saveMessage, getMessages, markMessagesAsRead, softDeleteMessage, toggleStarMessage, getMessage } = require('./db');
+const {
+  saveMessage,
+  getMessages,
+  markMessagesAsRead,
+  softDeleteMessage,
+  toggleStarMessage
+} = require('./db');
 
 const activeRoomUsers = new Map();
 
@@ -8,39 +14,47 @@ function setupSocketIO(io) {
     let currentRoom = null;
     let currentUser = null;
 
-    socket.on('join_room', ({ room, user }) => {
-      currentRoom = room || 'general';
-      currentUser = user || 'Anonymous';
-      socket.join(currentRoom);
+    socket.on('join_room', async ({ room, user }) => {
+      try {
+        currentRoom = room || 'general';
+        currentUser = user || 'Anonymous';
+        socket.join(currentRoom);
 
-      if (!activeRoomUsers.has(currentRoom)) {
-        activeRoomUsers.set(currentRoom, new Map());
+        if (!activeRoomUsers.has(currentRoom)) {
+          activeRoomUsers.set(currentRoom, new Map());
+        }
+        activeRoomUsers.get(currentRoom).set(socket.id, {
+          id: socket.id, name: currentUser, online: true, joinedAt: Date.now()
+        });
+
+        const history = await getMessages(currentRoom);
+        socket.emit('chat_history', history);
+
+        await markMessagesAsRead(currentRoom, currentUser);
+        io.to(currentRoom).emit('messages_read', { room: currentRoom, reader: currentUser });
+
+        const usersList = Array.from(activeRoomUsers.get(currentRoom).values());
+        io.to(currentRoom).emit('room_users', usersList);
+      } catch (err) {
+        console.error('[Socket join_room error]:', err);
       }
-      activeRoomUsers.get(currentRoom).set(socket.id, {
-        id: socket.id, name: currentUser, online: true, joinedAt: Date.now()
-      });
-
-      const history = getMessages(currentRoom);
-      socket.emit('chat_history', history);
-
-      markMessagesAsRead(currentRoom, currentUser);
-      io.to(currentRoom).emit('messages_read', { room: currentRoom, reader: currentUser });
-
-      const usersList = Array.from(activeRoomUsers.get(currentRoom).values());
-      io.to(currentRoom).emit('room_users', usersList);
     });
 
-    socket.on('send_message', (data) => {
-      const { room, sender, text, type, fileUrl, fileName, fileSize, fileType } = data;
-      if (!room || !sender) return;
-      const newMsg = {
-        id: uuidv4(), room, sender, text: text || '', type: type || 'text',
-        fileUrl: fileUrl || null, fileName: fileName || null,
-        fileSize: fileSize || null, fileType: fileType || null,
-        timestamp: Date.now(), status: 'sent'
-      };
-      saveMessage(newMsg);
-      io.to(room).emit('receive_message', { ...newMsg, isDeleted: false, isStarred: false });
+    socket.on('send_message', async (data) => {
+      try {
+        const { room, sender, text, type, fileUrl, fileName, fileSize, fileType } = data;
+        if (!room || !sender) return;
+        const newMsg = {
+          id: uuidv4(), room, sender, text: text || '', type: type || 'text',
+          fileUrl: fileUrl || null, fileName: fileName || null,
+          fileSize: fileSize || null, fileType: fileType || null,
+          timestamp: Date.now(), status: 'sent'
+        };
+        await saveMessage(newMsg);
+        io.to(room).emit('receive_message', { ...newMsg, isDeleted: false, isStarred: false });
+      } catch (err) {
+        console.error('[Socket send_message error]:', err);
+      }
     });
 
     socket.on('typing_start', ({ room, user }) => {
@@ -51,26 +65,38 @@ function setupSocketIO(io) {
       socket.to(room).emit('user_typing', { user, isTyping: false });
     });
 
-    socket.on('mark_read', ({ room, user }) => {
-      if (room && user) {
-        markMessagesAsRead(room, user);
-        socket.to(room).emit('messages_read', { room, reader: user });
+    socket.on('mark_read', async ({ room, user }) => {
+      try {
+        if (room && user) {
+          await markMessagesAsRead(room, user);
+          socket.to(room).emit('messages_read', { room, reader: user });
+        }
+      } catch (err) {
+        console.error('[Socket mark_read error]:', err);
       }
     });
 
     // Soft delete message
-    socket.on('delete_message', ({ room, messageId, user }) => {
-      if (room && messageId) {
-        softDeleteMessage(messageId, user || currentUser);
-        io.to(room).emit('message_deleted', { messageId, deletedBy: user || currentUser });
+    socket.on('delete_message', async ({ room, messageId, user }) => {
+      try {
+        if (room && messageId) {
+          await softDeleteMessage(messageId, user || currentUser);
+          io.to(room).emit('message_deleted', { messageId, deletedBy: user || currentUser });
+        }
+      } catch (err) {
+        console.error('[Socket delete_message error]:', err);
       }
     });
 
     // Toggle star
-    socket.on('toggle_star', ({ room, messageId, user, starred }) => {
-      if (room && messageId) {
-        toggleStarMessage(messageId, user || currentUser, starred);
-        io.to(room).emit('message_starred', { messageId, starredBy: user || currentUser, starred });
+    socket.on('toggle_star', async ({ room, messageId, user, starred }) => {
+      try {
+        if (room && messageId) {
+          await toggleStarMessage(messageId, user || currentUser, starred);
+          io.to(room).emit('message_starred', { messageId, starredBy: user || currentUser, starred });
+        }
+      } catch (err) {
+        console.error('[Socket toggle_star error]:', err);
       }
     });
 

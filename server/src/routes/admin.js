@@ -10,7 +10,8 @@ const {
   getMessages,
   getAllUsers,
   getSystemStats,
-  deleteRoom
+  deleteRoom,
+  clearOldMessages
 } = require('../db');
 const { activeTokens } = require('./auth');
 
@@ -30,13 +31,15 @@ function calculateUploadsSize() {
   const uploadsDir = path.join(__dirname, '../../uploads');
   if (!fs.existsSync(uploadsDir)) return 0;
   let totalBytes = 0;
-  const files = fs.readdirSync(uploadsDir);
-  for (const file of files) {
-    try {
-      const stats = fs.statSync(path.join(uploadsDir, file));
-      if (stats.isFile()) totalBytes += stats.size;
-    } catch (e) { /* ignore */ }
-  }
+  try {
+    const files = fs.readdirSync(uploadsDir);
+    for (const file of files) {
+      try {
+        const stats = fs.statSync(path.join(uploadsDir, file));
+        if (stats.isFile()) totalBytes += stats.size;
+      } catch (e) { /* ignore single file stat errors */ }
+    }
+  } catch (e) { /* ignore dir read errors */ }
   return totalBytes;
 }
 
@@ -45,30 +48,35 @@ function generateToken() {
 }
 
 // Middleware: Authenticate user session
-function getSessionUser(req) {
+async function getSessionUser(req) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.substring(7);
   const session = activeTokens.get(token);
   if (!session) return null;
-  return getUserByUsername(session.username);
+  return await getUserByUsername(session.username);
 }
 
 // Middleware: Require Admin
-function requireAdmin(req, res, next) {
-  const user = getSessionUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required' });
+async function requireAdmin(req, res, next) {
+  try {
+    const user = await getSessionUser(req);
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    if (!user.isAdmin) {
+      return res.status(403).json({ error: 'Developer / Admin access required' });
+    }
+    req.adminUser = user;
+    next();
+  } catch (err) {
+    console.error('requireAdmin error:', err);
+    return res.status(500).json({ error: 'Authorization check failed' });
   }
-  if (!user.isAdmin) {
-    return res.status(403).json({ error: 'Developer / Admin access required' });
-  }
-  req.adminUser = user;
-  next();
 }
 
 // POST /api/admin/login: Direct developer portal login with passkey
-router.post('/admin/login', (req, res) => {
+router.post('/admin/login', async (req, res) => {
   const { username, password, passkey } = req.body;
 
   if (!username || !password || !passkey) {
@@ -79,84 +87,142 @@ router.post('/admin/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid developer passkey' });
   }
 
-  const user = verifyUser(username.trim(), password);
-  if (!user) {
-    return res.status(401).json({ error: 'Invalid username or password' });
+  try {
+    const user = await verifyUser(username.trim(), password);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid username or password' });
+    }
+
+    // Grant admin privileges
+    await setUserAdmin(user.username, true);
+
+    const token = generateToken();
+    activeTokens.set(token, { username: user.username, createdAt: Date.now() });
+
+    return res.json({
+      success: true,
+      token,
+      user: { id: user.id, username: user.username, isAdmin: true }
+    });
+  } catch (err) {
+    console.error('Admin login error:', err);
+    return res.status(500).json({ error: 'Admin authentication failed' });
   }
-
-  // Grant admin privileges
-  setUserAdmin(user.username, true);
-
-  const token = generateToken();
-  activeTokens.set(token, { username: user.username, createdAt: Date.now() });
-
-  return res.json({
-    success: true,
-    token,
-    user: { id: user.id, username: user.username, isAdmin: true }
-  });
 });
 
 // POST /api/admin/verify-passkey: Promotes existing logged-in session
-router.post('/admin/verify-passkey', (req, res) => {
+router.post('/admin/verify-passkey', async (req, res) => {
   const { passkey } = req.body;
-  const user = getSessionUser(req);
 
-  if (!user) {
-    return res.status(401).json({ error: 'Please log in first' });
+  try {
+    const user = await getSessionUser(req);
+    if (!user) {
+      return res.status(401).json({ error: 'Please log in first' });
+    }
+
+    if (!passkey || passkey.trim() !== MASTER_DEV_KEY) {
+      return res.status(401).json({ error: 'Invalid developer passkey' });
+    }
+
+    await setUserAdmin(user.username, true);
+
+    return res.json({
+      success: true,
+      message: 'Developer privileges granted successfully!',
+      user: { ...user, isAdmin: true }
+    });
+  } catch (err) {
+    console.error('Verify passkey error:', err);
+    return res.status(500).json({ error: 'Failed to verify passkey' });
   }
-
-  if (!passkey || passkey.trim() !== MASTER_DEV_KEY) {
-    return res.status(401).json({ error: 'Invalid developer passkey' });
-  }
-
-  setUserAdmin(user.username, true);
-
-  return res.json({
-    success: true,
-    message: 'Developer privileges granted successfully!',
-    user: { ...user, isAdmin: true }
-  });
 });
 
-// GET /api/admin/stats
-router.get('/admin/stats', requireAdmin, (req, res) => {
-  const stats = getSystemStats();
-  const storageBytes = calculateUploadsSize();
-  return res.json({
-    success: true,
-    stats: {
-      ...stats,
-      storageBytes,
-      formattedStorage: formatBytes(storageBytes)
-    }
-  });
+// GET /api/admin/stats: Real-time server and database stats
+router.get('/admin/stats', requireAdmin, async (req, res) => {
+  try {
+    const stats = await getSystemStats();
+    const storageBytes = calculateUploadsSize();
+    return res.json({
+      success: true,
+      stats: {
+        ...stats,
+        storageBytes,
+        formattedStorage: formatBytes(storageBytes)
+      }
+    });
+  } catch (err) {
+    console.error('Admin stats error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve system statistics' });
+  }
 });
 
 // GET /api/admin/rooms: List all rooms
-router.get('/admin/rooms', requireAdmin, (req, res) => {
-  const rooms = getAllRooms();
-  return res.json({ success: true, rooms });
+router.get('/admin/rooms', requireAdmin, async (req, res) => {
+  try {
+    const rooms = await getAllRooms();
+    return res.json({ success: true, rooms });
+  } catch (err) {
+    console.error('Admin rooms error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve rooms' });
+  }
 });
 
 // GET /api/admin/rooms/:room/messages: Inspect any room's messages
-router.get('/admin/rooms/:room/messages', requireAdmin, (req, res) => {
+router.get('/admin/rooms/:room/messages', requireAdmin, async (req, res) => {
   const { room } = req.params;
-  const messages = getMessages(room);
-  return res.json({ success: true, room, messages });
+  try {
+    const messages = await getMessages(room);
+    return res.json({ success: true, room, messages });
+  } catch (err) {
+    console.error('Admin inspect room messages error:', err);
+    return res.status(500).json({ error: 'Failed to load messages for room' });
+  }
 });
 
 // GET /api/admin/users: Directory of all users
-router.get('/admin/users', requireAdmin, (req, res) => {
-  const users = getAllUsers();
-  return res.json({ success: true, users });
+router.get('/admin/users', requireAdmin, async (req, res) => {
+  try {
+    const users = await getAllUsers();
+    return res.json({ success: true, users });
+  } catch (err) {
+    console.error('Admin get users error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve users' });
+  }
 });
 
-// DELETE /api/admin/rooms/:room: Wipe room messages
-router.delete('/admin/rooms/:room', requireAdmin, (req, res) => {
+// DELETE /api/admin/rooms/:room: Wipe specific room messages
+router.delete('/admin/rooms/:room', requireAdmin, async (req, res) => {
   const { room } = req.params;
-  const deleted = deleteRoom(room);
-  return res.json({ success: true, message: `Deleted ${deleted} messages from room ${room}` });
+  try {
+    const deleted = await deleteRoom(room);
+    return res.json({ success: true, message: `Deleted ${deleted} messages from room ${room}` });
+  } catch (err) {
+    console.error('Admin delete room error:', err);
+    return res.status(500).json({ error: 'Failed to delete room messages' });
+  }
 });
+
+/**
+ * POST /api/admin/clear-old-messages & DELETE /api/admin/clear-old-messages
+ * Secured developer maintenance endpoint:
+ * Purges chat messages older than 30 days to free up PostgreSQL database storage.
+ */
+async function handleClearOldMessages(req, res) {
+  try {
+    const deletedCount = await clearOldMessages(30);
+    console.log(`[Admin Maintenance] Purged ${deletedCount} messages older than 30 days.`);
+    return res.json({
+      success: true,
+      deletedCount: Number(deletedCount) || 0,
+      message: `Successfully cleared ${deletedCount} message(s) older than 30 days.`
+    });
+  } catch (err) {
+    console.error('Admin clear old messages error:', err);
+    return res.status(500).json({ error: 'Failed to execute 30-day message cleanup' });
+  }
+}
+
+router.post('/admin/clear-old-messages', requireAdmin, handleClearOldMessages);
+router.delete('/admin/clear-old-messages', requireAdmin, handleClearOldMessages);
 
 module.exports = router;

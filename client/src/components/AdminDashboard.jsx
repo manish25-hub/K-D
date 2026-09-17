@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck, X, RefreshCw, MessageSquare, Users,
   HardDrive, Eye, LogIn, Trash2, Search, ArrowLeft,
-  FileText, Image as ImageIcon, Music, Film, CheckCircle
+  FileText, Image as ImageIcon, Music, Film, CheckCircle,
+  Database, AlertTriangle
 } from 'lucide-react';
 import { formatTime, formatFileSize } from '../utils/formatters';
 
@@ -13,6 +14,10 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // 30-Day Storage Cleanup states
+  const [clearingOld, setClearingOld] = useState(false);
+  const [cleanupStatus, setCleanupStatus] = useState(null);
 
   // Selected room for inspection
   const [inspectedRoom, setInspectedRoom] = useState(null);
@@ -84,6 +89,46 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
       }
     } catch (err) {
       console.error('Failed to delete room:', err);
+    }
+  };
+
+  const handleClearOldMessages = async () => {
+    const confirmed = window.confirm(
+      'Are you sure you want to permanently delete old history to free up database space?'
+    );
+    if (!confirmed) return;
+
+    setClearingOld(true);
+    setCleanupStatus(null);
+    try {
+      const res = await fetch('/api/admin/clear-old-messages', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${authToken}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCleanupStatus({
+          type: 'success',
+          message: data.message || `Successfully cleared messages older than 30 days.`
+        });
+        fetchAdminData();
+      } else {
+        setCleanupStatus({
+          type: 'error',
+          message: data.error || 'Failed to clear old messages'
+        });
+      }
+    } catch (err) {
+      console.error('Failed to clear old messages:', err);
+      setCleanupStatus({
+        type: 'error',
+        message: 'Network error while attempting to clear old messages.'
+      });
+    } finally {
+      setClearingOld(false);
     }
   };
 
@@ -179,6 +224,82 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
             </div>
           </div>
         )}
+
+        {/* Prominent Storage Management Section */}
+        <div className="bg-[#111b21] border border-[#202c33] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#202c33] pb-3.5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
+                <Database size={20} />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#e9edef] flex items-center gap-2">
+                  Storage Management
+                  <span className="text-[10px] bg-[#00a884]/20 text-[#00a884] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#00a884] animate-pulse"></span>
+                    ONLINE
+                  </span>
+                </h2>
+                <p className="text-xs text-[#8696a0]">
+                  Database: <span className="text-purple-300 font-mono font-medium">{stats?.databaseType || 'PostgreSQL (Neon.tech)'}</span> • Uploads stored strictly on server disk
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleClearOldMessages}
+                disabled={clearingOld}
+                className="flex items-center gap-2 px-4 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 hover:text-amber-200 rounded-xl text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-95"
+                title="Permanently remove messages older than 30 days"
+              >
+                <Trash2 size={15} className={clearingOld ? 'animate-spin' : ''} />
+                <span>{clearingOld ? 'Purging History...' : 'Clear Chats Older Than 30 Days'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Cleanup Status Banner */}
+          {cleanupStatus && (
+            <div
+              className={`p-3 rounded-xl text-xs flex items-center justify-between gap-2 animate-in fade-in duration-200 ${
+                cleanupStatus.type === 'success'
+                  ? 'bg-[#00a884]/15 border border-[#00a884]/30 text-[#00a884]'
+                  : 'bg-red-500/15 border border-red-500/30 text-red-400'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {cleanupStatus.type === 'success' ? <CheckCircle size={16} /> : <AlertTriangle size={16} />}
+                <span>{cleanupStatus.message}</span>
+              </div>
+              <button
+                onClick={() => setCleanupStatus(null)}
+                className="p-1 hover:bg-black/20 rounded text-xs"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Metrics grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#8696a0]">
+            <div className="bg-[#182229] p-3 rounded-xl border border-[#202c33] flex items-center justify-between">
+              <span>App Status</span>
+              <span className="text-[#00a884] font-semibold font-mono flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#00a884]"></span>
+                24/7 Cloud Ready
+              </span>
+            </div>
+            <div className="bg-[#182229] p-3 rounded-xl border border-[#202c33] flex items-center justify-between">
+              <span>Server Disk Uploads</span>
+              <span className="text-[#e9edef] font-semibold font-mono">{stats?.formattedStorage || '0 B'}</span>
+            </div>
+            <div className="bg-[#182229] p-3 rounded-xl border border-[#202c33] flex items-center justify-between">
+              <span>Database Retention</span>
+              <span className="text-purple-300 font-semibold font-mono">30-Day Policy Available</span>
+            </div>
+          </div>
+        </div>
 
         {/* Tab Navigation & Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-[#202c33] pb-3">

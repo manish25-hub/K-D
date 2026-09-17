@@ -12,7 +12,7 @@ function generateToken() {
 }
 
 // POST /api/auth/register
-router.post('/auth/register', (req, res) => {
+router.post('/auth/register', async (req, res) => {
   const { username, password } = req.body;
 
   if (!username || !password) {
@@ -27,46 +27,56 @@ router.post('/auth/register', (req, res) => {
     return res.status(400).json({ error: 'Password must be at least 4 characters' });
   }
 
-  const user = createUser(username.trim(), password);
-  if (!user) {
-    return res.status(409).json({ error: 'Username is already taken' });
+  try {
+    const user = await createUser(username.trim(), password);
+    if (!user) {
+      return res.status(409).json({ error: 'Username is already taken' });
+    }
+
+    const token = generateToken();
+    activeTokens.set(token, { username: user.username, createdAt: Date.now() });
+
+    return res.json({
+      success: true,
+      token,
+      user: { id: user.id, username: user.username, isAdmin: false }
+    });
+  } catch (err) {
+    console.error('Registration error:', err);
+    return res.status(500).json({ error: 'Failed to create user account' });
   }
-
-  const token = generateToken();
-  activeTokens.set(token, { username: user.username, createdAt: Date.now() });
-
-  return res.json({
-    success: true,
-    token,
-    user: { id: user.id, username: user.username, isAdmin: false }
-  });
 });
 
 // POST /api/auth/login
-router.post('/auth/login', (req, res) => {
+router.post('/auth/login', async (req, res) => {
   const { username, password } = req.body;
 
   if (!username || !password) {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  const user = verifyUser(username.trim(), password);
-  if (!user) {
-    return res.status(401).json({ error: 'Invalid username or password' });
+  try {
+    const user = await verifyUser(username.trim(), password);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid username or password' });
+    }
+
+    const token = generateToken();
+    activeTokens.set(token, { username: user.username, createdAt: Date.now() });
+
+    return res.json({
+      success: true,
+      token,
+      user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
+    });
+  } catch (err) {
+    console.error('Login error:', err);
+    return res.status(500).json({ error: 'Failed to authenticate user' });
   }
-
-  const token = generateToken();
-  activeTokens.set(token, { username: user.username, createdAt: Date.now() });
-
-  return res.json({
-    success: true,
-    token,
-    user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
-  });
 });
 
 // GET /api/auth/me
-router.get('/auth/me', (req, res) => {
+router.get('/auth/me', async (req, res) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Not authenticated' });
@@ -78,16 +88,21 @@ router.get('/auth/me', (req, res) => {
     return res.status(401).json({ error: 'Invalid or expired session' });
   }
 
-  const user = getUserByUsername(session.username);
-  if (!user) {
-    activeTokens.delete(token);
-    return res.status(401).json({ error: 'User not found' });
-  }
+  try {
+    const user = await getUserByUsername(session.username);
+    if (!user) {
+      activeTokens.delete(token);
+      return res.status(401).json({ error: 'User not found' });
+    }
 
-  return res.json({
-    success: true,
-    user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
-  });
+    return res.json({
+      success: true,
+      user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
+    });
+  } catch (err) {
+    console.error('Session retrieval error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve session' });
+  }
 });
 
 // POST /api/auth/logout

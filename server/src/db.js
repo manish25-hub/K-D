@@ -1,95 +1,166 @@
+const { Pool } = require('pg');
 const Database = require('better-sqlite3');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
-// Ensure data directory exists
-const dataDir = path.join(__dirname, '../data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+const DATABASE_URL = process.env.DATABASE_URL;
+let pgPool = null;
+let sqliteDb = null;
+let isPostgres = false;
+
+if (DATABASE_URL) {
+  isPostgres = true;
+  console.log('[K_D ROOM Database] Connecting to PostgreSQL (Neon.tech / Cloud)...');
+  pgPool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: { rejectUnauthorized: false }, // Required for Neon.tech and hosted Postgres
+    max: 20,                            // Neon connection pooling limit
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 6000
+  });
+
+  pgPool.on('error', (err) => {
+    console.error('[K_D ROOM Database] Unexpected PostgreSQL pool error:', err);
+  });
+} else {
+  console.log('[K_D ROOM Database] DATABASE_URL not detected. Falling back to local SQLite database...');
+  const dataDir = path.join(__dirname, '../data');
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  sqliteDb = new Database(path.join(dataDir, 'chat.db'));
+  sqliteDb.pragma('journal_mode = WAL');
 }
 
-const db = new Database(path.join(dataDir, 'chat.db'));
+// ─── INITIALIZE DATABASE TABLES ───────────────────────
 
-// Enable WAL mode for high concurrency
-db.pragma('journal_mode = WAL');
+async function initDatabase() {
+  if (isPostgres) {
+    try {
+      await pgPool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id VARCHAR(64) PRIMARY KEY,
+          username VARCHAR(64) UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          salt TEXT NOT NULL,
+          is_admin INTEGER DEFAULT 0,
+          created_at BIGINT NOT NULL
+        );
 
-// Initialize tables
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    username TEXT UNIQUE COLLATE NOCASE NOT NULL,
-    password_hash TEXT NOT NULL,
-    salt TEXT NOT NULL,
-    is_admin INTEGER DEFAULT 0,
-    created_at INTEGER NOT NULL
-  );
+        CREATE TABLE IF NOT EXISTS messages (
+          id VARCHAR(64) PRIMARY KEY,
+          room VARCHAR(128) NOT NULL,
+          sender VARCHAR(64) NOT NULL,
+          text TEXT,
+          type VARCHAR(32) NOT NULL DEFAULT 'text',
+          file_url TEXT,
+          file_name TEXT,
+          file_size BIGINT,
+          file_type VARCHAR(64),
+          timestamp BIGINT NOT NULL,
+          status VARCHAR(32) DEFAULT 'sent',
+          is_deleted INTEGER DEFAULT 0,
+          deleted_by VARCHAR(64),
+          is_starred INTEGER DEFAULT 0,
+          starred_by VARCHAR(64)
+        );
 
-  CREATE TABLE IF NOT EXISTS messages (
-    id TEXT PRIMARY KEY,
-    room TEXT NOT NULL,
-    sender TEXT NOT NULL,
-    text TEXT,
-    type TEXT NOT NULL DEFAULT 'text',
-    file_url TEXT,
-    file_name TEXT,
-    file_size INTEGER,
-    file_type TEXT,
-    timestamp INTEGER NOT NULL,
-    status TEXT DEFAULT 'sent',
-    is_deleted INTEGER DEFAULT 0,
-    deleted_by TEXT,
-    is_starred INTEGER DEFAULT 0,
-    starred_by TEXT
-  );
+        CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
+        CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
+      `);
+      console.log('[K_D ROOM Database] PostgreSQL tables and indexes verified.');
+    } catch (err) {
+      console.error('[K_D ROOM Database] PostgreSQL initialization error:', err);
+    }
+  } else if (sqliteDb) {
+    sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        username TEXT UNIQUE COLLATE NOCASE NOT NULL,
+        password_hash TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        is_admin INTEGER DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
 
-  CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp
-  ON messages(room, timestamp ASC);
-`);
+      CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY,
+        room TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        text TEXT,
+        type TEXT NOT NULL DEFAULT 'text',
+        file_url TEXT,
+        file_name TEXT,
+        file_size INTEGER,
+        file_type TEXT,
+        timestamp INTEGER NOT NULL,
+        status TEXT DEFAULT 'sent',
+        is_deleted INTEGER DEFAULT 0,
+        deleted_by TEXT,
+        is_starred INTEGER DEFAULT 0,
+        starred_by TEXT
+      );
 
-// Migrations
-try {
-  db.exec(`ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0`);
-} catch (e) { /* column already exists */ }
-try {
-  db.exec(`ALTER TABLE messages ADD COLUMN is_deleted INTEGER DEFAULT 0`);
-} catch (e) { /* column already exists */ }
-try {
-  db.exec(`ALTER TABLE messages ADD COLUMN deleted_by TEXT`);
-} catch (e) { /* column already exists */ }
-try {
-  db.exec(`ALTER TABLE messages ADD COLUMN is_starred INTEGER DEFAULT 0`);
-} catch (e) { /* column already exists */ }
-try {
-  db.exec(`ALTER TABLE messages ADD COLUMN starred_by TEXT`);
-} catch (e) { /* column already exists */ }
+      CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
+      CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
+    `);
+  }
+}
 
-// ─── AUTH ───────────────────────────────────────────
+// Auto-run schema initialization
+initDatabase();
+
+// ─── AUTHENTICATION HELPERS ───────────────────────────
 
 function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString('hex');
 }
 
-function createUser(username, password) {
+async function createUser(username, password) {
   const id = crypto.randomUUID();
   const salt = crypto.randomBytes(16).toString('hex');
   const password_hash = hashPassword(password, salt);
   const created_at = Date.now();
 
-  try {
-    db.prepare(`INSERT INTO users (id, username, password_hash, salt, is_admin, created_at) VALUES (?, ?, ?, ?, 0, ?)`)
-      .run(id, username, password_hash, salt, created_at);
-    return { id, username, isAdmin: false };
-  } catch (err) {
-    if (err.message.includes('UNIQUE')) {
-      return null; // username taken
+  if (isPostgres) {
+    try {
+      await pgPool.query(
+        `INSERT INTO users (id, username, password_hash, salt, is_admin, created_at)
+         VALUES ($1, $2, $3, $4, 0, $5)`,
+        [id, username, password_hash, salt, created_at]
+      );
+      return { id, username, isAdmin: false };
+    } catch (err) {
+      if (err.code === '23505' || err.message?.includes('unique') || err.message?.includes('duplicate')) {
+        return null; // username taken
+      }
+      throw err;
     }
-    throw err;
+  } else {
+    try {
+      sqliteDb.prepare(`INSERT INTO users (id, username, password_hash, salt, is_admin, created_at) VALUES (?, ?, ?, ?, 0, ?)`)
+        .run(id, username, password_hash, salt, created_at);
+      return { id, username, isAdmin: false };
+    } catch (err) {
+      if (err.message?.includes('UNIQUE')) return null;
+      throw err;
+    }
   }
 }
 
-function verifyUser(username, password) {
-  const row = db.prepare(`SELECT * FROM users WHERE username = ?`).get(username);
+async function verifyUser(username, password) {
+  let row = null;
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `SELECT * FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      [username]
+    );
+    row = res.rows[0];
+  } else {
+    row = sqliteDb.prepare(`SELECT * FROM users WHERE username = ? COLLATE NOCASE`).get(username);
+  }
+
   if (!row) return null;
 
   const hash = hashPassword(password, row.salt);
@@ -97,65 +168,50 @@ function verifyUser(username, password) {
     return {
       id: row.id,
       username: row.username,
-      isAdmin: row.is_admin === 1
+      isAdmin: Number(row.is_admin) === 1
     };
   }
   return null;
 }
 
-function getUserByUsername(username) {
-  const row = db.prepare(`SELECT id, username, is_admin, created_at FROM users WHERE username = ?`).get(username);
+async function getUserByUsername(username) {
+  let row = null;
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `SELECT id, username, is_admin, created_at FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      [username]
+    );
+    row = res.rows[0];
+  } else {
+    row = sqliteDb.prepare(`SELECT id, username, is_admin, created_at FROM users WHERE username = ? COLLATE NOCASE`).get(username);
+  }
+
   if (!row) return null;
   return {
     id: row.id,
     username: row.username,
-    isAdmin: row.is_admin === 1,
-    createdAt: row.created_at
+    isAdmin: Number(row.is_admin) === 1,
+    createdAt: Number(row.created_at)
   };
 }
 
-function setUserAdmin(username, isAdmin = true) {
-  return db.prepare(`UPDATE users SET is_admin = ? WHERE username = ? COLLATE NOCASE`)
-    .run(isAdmin ? 1 : 0, username).changes > 0;
+async function setUserAdmin(username, isAdmin = true) {
+  const adminVal = isAdmin ? 1 : 0;
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `UPDATE users SET is_admin = $1 WHERE LOWER(username) = LOWER($2)`,
+      [adminVal, username]
+    );
+    return res.rowCount > 0;
+  } else {
+    return sqliteDb.prepare(`UPDATE users SET is_admin = ? WHERE username = ? COLLATE NOCASE`)
+      .run(adminVal, username).changes > 0;
+  }
 }
 
-// ─── MESSAGES ───────────────────────────────────────
+// ─── MESSAGES ─────────────────────────────────────────
 
-const stmtInsert = db.prepare(`
-  INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, is_starred, starred_by)
-  VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @is_starred, @starred_by)
-`);
-
-const stmtGetMessages = db.prepare(`
-  SELECT * FROM messages
-  WHERE room = ?
-  ORDER BY timestamp ASC
-  LIMIT 500
-`);
-
-const stmtMarkRead = db.prepare(`
-  UPDATE messages
-  SET status = 'read'
-  WHERE room = ? AND sender != ? AND status != 'read'
-`);
-
-const stmtSoftDelete = db.prepare(`
-  UPDATE messages
-  SET is_deleted = 1, deleted_by = ?
-  WHERE id = ?
-`);
-
-const stmtToggleStar = db.prepare(`
-  UPDATE messages
-  SET is_starred = ?, starred_by = ?
-  WHERE id = ?
-`);
-
-const stmtGetMessage = db.prepare(`
-  SELECT * FROM messages WHERE id = ?
-`);
-
-function saveMessage(msg) {
+async function saveMessage(msg) {
   const record = {
     id: msg.id,
     room: msg.room,
@@ -164,20 +220,50 @@ function saveMessage(msg) {
     type: msg.type || 'text',
     file_url: msg.fileUrl || null,
     file_name: msg.fileName || null,
-    file_size: msg.fileSize || null,
+    file_size: msg.fileSize ? Number(msg.fileSize) : null,
     file_type: msg.fileType || null,
-    timestamp: msg.timestamp || Date.now(),
+    timestamp: msg.timestamp ? Number(msg.timestamp) : Date.now(),
     status: msg.status || 'sent',
     is_deleted: 0,
+    deleted_by: null,
     is_starred: 0,
     starred_by: null
   };
-  stmtInsert.run(record);
+
+  if (isPostgres) {
+    await pgPool.query(
+      `INSERT INTO messages 
+       (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [
+        record.id, record.room, record.sender, record.text, record.type,
+        record.file_url, record.file_name, record.file_size, record.file_type,
+        record.timestamp, record.status, record.is_deleted, record.deleted_by,
+        record.is_starred, record.starred_by
+      ]
+    );
+  } else {
+    sqliteDb.prepare(`
+      INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by)
+      VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by)
+    `).run(record);
+  }
+
   return record;
 }
 
-function getMessages(room) {
-  const rows = stmtGetMessages.all(room);
+async function getMessages(room) {
+  let rows = [];
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
+      [room]
+    );
+    rows = res.rows;
+  } else {
+    rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(room);
+  }
+
   return rows.map(r => ({
     id: r.id,
     room: r.room,
@@ -186,32 +272,67 @@ function getMessages(room) {
     type: r.type,
     fileUrl: r.file_url,
     fileName: r.file_name,
-    fileSize: r.file_size,
+    fileSize: r.file_size ? Number(r.file_size) : null,
     fileType: r.file_type,
-    timestamp: r.timestamp,
+    timestamp: Number(r.timestamp),
     status: r.status,
-    isDeleted: r.is_deleted === 1,
+    isDeleted: Number(r.is_deleted) === 1,
     deletedBy: r.deleted_by,
-    isStarred: r.is_starred === 1,
+    isStarred: Number(r.is_starred) === 1,
     starredBy: r.starred_by
   }));
 }
 
-function markMessagesAsRead(room, readerName) {
-  const info = stmtMarkRead.run(room, readerName);
-  return info.changes;
+async function markMessagesAsRead(room, readerName) {
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `UPDATE messages SET status = 'read' WHERE room = $1 AND sender != $2 AND status != 'read'`,
+      [room, readerName]
+    );
+    return res.rowCount;
+  } else {
+    const info = sqliteDb.prepare(
+      `UPDATE messages SET status = 'read' WHERE room = ? AND sender != ? AND status != 'read'`
+    ).run(room, readerName);
+    return info.changes;
+  }
 }
 
-function softDeleteMessage(id, deletedBy) {
-  return stmtSoftDelete.run(deletedBy, id).changes > 0;
+async function softDeleteMessage(id, deletedBy) {
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `UPDATE messages SET is_deleted = 1, deleted_by = $1 WHERE id = $2`,
+      [deletedBy, id]
+    );
+    return res.rowCount > 0;
+  } else {
+    return sqliteDb.prepare(`UPDATE messages SET is_deleted = 1, deleted_by = ? WHERE id = ?`).run(deletedBy, id).changes > 0;
+  }
 }
 
-function toggleStarMessage(id, starredBy, starred) {
-  return stmtToggleStar.run(starred ? 1 : 0, starred ? starredBy : null, id).changes > 0;
+async function toggleStarMessage(id, starredBy, starred) {
+  const val = starred ? 1 : 0;
+  const user = starred ? starredBy : null;
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `UPDATE messages SET is_starred = $1, starred_by = $2 WHERE id = $3`,
+      [val, user, id]
+    );
+    return res.rowCount > 0;
+  } else {
+    return sqliteDb.prepare(`UPDATE messages SET is_starred = ?, starred_by = ? WHERE id = ?`).run(val, user, id).changes > 0;
+  }
 }
 
-function getMessage(id) {
-  const r = stmtGetMessage.get(id);
+async function getMessage(id) {
+  let r = null;
+  if (isPostgres) {
+    const res = await pgPool.query(`SELECT * FROM messages WHERE id = $1 LIMIT 1`, [id]);
+    r = res.rows[0];
+  } else {
+    r = sqliteDb.prepare(`SELECT * FROM messages WHERE id = ?`).get(id);
+  }
+
   if (!r) return null;
   return {
     id: r.id,
@@ -221,84 +342,148 @@ function getMessage(id) {
     type: r.type,
     fileUrl: r.file_url,
     fileName: r.file_name,
-    fileSize: r.file_size,
+    fileSize: r.file_size ? Number(r.file_size) : null,
     fileType: r.file_type,
-    timestamp: r.timestamp,
+    timestamp: Number(r.timestamp),
     status: r.status,
-    isDeleted: r.is_deleted === 1,
+    isDeleted: Number(r.is_deleted) === 1,
     deletedBy: r.deleted_by,
-    isStarred: r.is_starred === 1,
+    isStarred: Number(r.is_starred) === 1,
     starredBy: r.starred_by
   };
 }
 
-// ─── ADMIN QUERIES ──────────────────────────────────
+// ─── ADMIN & MAINTENANCE QUERIES ──────────────────────
 
-function getAllRooms() {
-  const rows = db.prepare(`
-    SELECT 
-      room,
-      COUNT(*) as message_count,
-      COUNT(CASE WHEN is_deleted = 0 AND file_url IS NOT NULL THEN 1 END) as file_count,
-      COUNT(DISTINCT sender) as user_count,
-      MAX(timestamp) as last_active
-    FROM messages
-    GROUP BY room
-    ORDER BY last_active DESC
-  `).all();
+async function getAllRooms() {
+  let rows = [];
+  if (isPostgres) {
+    const res = await pgPool.query(`
+      SELECT 
+        room,
+        COUNT(*) as message_count,
+        COUNT(CASE WHEN is_deleted = 0 AND file_url IS NOT NULL THEN 1 END) as file_count,
+        COUNT(DISTINCT sender) as user_count,
+        MAX(timestamp) as last_active
+      FROM messages
+      GROUP BY room
+      ORDER BY last_active DESC
+    `);
+    rows = res.rows;
+  } else {
+    rows = sqliteDb.prepare(`
+      SELECT 
+        room,
+        COUNT(*) as message_count,
+        COUNT(CASE WHEN is_deleted = 0 AND file_url IS NOT NULL THEN 1 END) as file_count,
+        COUNT(DISTINCT sender) as user_count,
+        MAX(timestamp) as last_active
+      FROM messages
+      GROUP BY room
+      ORDER BY last_active DESC
+    `).all();
+  }
 
   return rows.map(r => ({
     room: r.room,
-    messageCount: r.message_count,
-    fileCount: r.file_count,
-    userCount: r.user_count,
-    lastActive: r.last_active
+    messageCount: Number(r.message_count),
+    fileCount: Number(r.file_count),
+    userCount: Number(r.user_count),
+    lastActive: r.last_active ? Number(r.last_active) : null
   }));
 }
 
-function getAllUsers() {
-  const rows = db.prepare(`
-    SELECT 
-      u.id,
-      u.username,
-      u.is_admin,
-      u.created_at,
-      (SELECT COUNT(*) FROM messages WHERE sender = u.username COLLATE NOCASE) as message_count
-    FROM users u
-    ORDER BY u.created_at DESC
-  `).all();
+async function getAllUsers() {
+  let rows = [];
+  if (isPostgres) {
+    const res = await pgPool.query(`
+      SELECT 
+        u.id,
+        u.username,
+        u.is_admin,
+        u.created_at,
+        (SELECT COUNT(*) FROM messages WHERE LOWER(sender) = LOWER(u.username)) as message_count
+      FROM users u
+      ORDER BY u.created_at DESC
+    `);
+    rows = res.rows;
+  } else {
+    rows = sqliteDb.prepare(`
+      SELECT 
+        u.id,
+        u.username,
+        u.is_admin,
+        u.created_at,
+        (SELECT COUNT(*) FROM messages WHERE sender = u.username COLLATE NOCASE) as message_count
+      FROM users u
+      ORDER BY u.created_at DESC
+    `).all();
+  }
 
   return rows.map(r => ({
     id: r.id,
     username: r.username,
-    isAdmin: r.is_admin === 1,
-    createdAt: r.created_at,
-    messageCount: r.message_count
+    isAdmin: Number(r.is_admin) === 1,
+    createdAt: Number(r.created_at),
+    messageCount: Number(r.message_count)
   }));
 }
 
-function getSystemStats() {
-  const stats = db.prepare(`
-    SELECT 
-      (SELECT COUNT(DISTINCT room) FROM messages) as total_rooms,
-      (SELECT COUNT(*) FROM users) as total_users,
-      (SELECT COUNT(*) FROM messages) as total_messages,
-      (SELECT COUNT(*) FROM messages WHERE file_url IS NOT NULL AND is_deleted = 0) as total_files
-  `).get();
+async function getSystemStats() {
+  let stats = {};
+  if (isPostgres) {
+    const res = await pgPool.query(`
+      SELECT 
+        (SELECT COUNT(DISTINCT room) FROM messages) as total_rooms,
+        (SELECT COUNT(*) FROM users) as total_users,
+        (SELECT COUNT(*) FROM messages) as total_messages,
+        (SELECT COUNT(*) FROM messages WHERE file_url IS NOT NULL AND is_deleted = 0) as total_files
+    `);
+    stats = res.rows[0] || {};
+  } else {
+    stats = sqliteDb.prepare(`
+      SELECT 
+        (SELECT COUNT(DISTINCT room) FROM messages) as total_rooms,
+        (SELECT COUNT(*) FROM users) as total_users,
+        (SELECT COUNT(*) FROM messages) as total_messages,
+        (SELECT COUNT(*) FROM messages WHERE file_url IS NOT NULL AND is_deleted = 0) as total_files
+    `).get() || {};
+  }
 
   return {
-    totalRooms: stats.total_rooms || 0,
-    totalUsers: stats.total_users || 0,
-    totalMessages: stats.total_messages || 0,
-    totalFiles: stats.total_files || 0
+    databaseType: isPostgres ? 'PostgreSQL (Neon.tech)' : 'SQLite (Local)',
+    totalRooms: Number(stats.total_rooms || 0),
+    totalUsers: Number(stats.total_users || 0),
+    totalMessages: Number(stats.total_messages || 0),
+    totalFiles: Number(stats.total_files || 0)
   };
 }
 
-function deleteRoom(room) {
-  return db.prepare(`DELETE FROM messages WHERE room = ?`).run(room).changes;
+async function deleteRoom(room) {
+  if (isPostgres) {
+    const res = await pgPool.query(`DELETE FROM messages WHERE room = $1`, [room]);
+    return res.rowCount;
+  } else {
+    return sqliteDb.prepare(`DELETE FROM messages WHERE room = ?`).run(room).changes;
+  }
+}
+
+/**
+ * Permanently cleans up chat messages older than specified days (default: 30)
+ * to free up database storage rows.
+ */
+async function clearOldMessages(days = 30) {
+  const cutoffTimestamp = Date.now() - (days * 24 * 60 * 60 * 1000);
+  if (isPostgres) {
+    const res = await pgPool.query(`DELETE FROM messages WHERE timestamp < $1`, [cutoffTimestamp]);
+    return res.rowCount;
+  } else {
+    return sqliteDb.prepare(`DELETE FROM messages WHERE timestamp < ?`).run(cutoffTimestamp).changes;
+  }
 }
 
 module.exports = {
+  isPostgres: () => isPostgres,
   createUser,
   verifyUser,
   getUserByUsername,
@@ -312,5 +497,6 @@ module.exports = {
   getAllRooms,
   getAllUsers,
   getSystemStats,
-  deleteRoom
+  deleteRoom,
+  clearOldMessages
 };
