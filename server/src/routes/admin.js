@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const {
   getUserByUsername,
+  createUser,
   verifyUser,
   setUserAdmin,
   getAllRooms,
@@ -88,9 +89,19 @@ router.post('/admin/login', async (req, res) => {
   }
 
   try {
-    const user = await verifyUser(username.trim(), password);
+    let user = await verifyUser(username.trim(), password);
     if (!user) {
-      return res.status(401).json({ error: 'Invalid username or password' });
+      // If user doesn't exist yet and passkey is valid, auto-provision developer account
+      const existing = await getUserByUsername(username.trim());
+      if (!existing) {
+        const created = await createUser(username.trim(), password);
+        if (created) {
+          user = { id: created.id, username: created.username, isAdmin: true };
+        }
+      }
+      if (!user) {
+        return res.status(401).json({ error: 'Invalid username or password' });
+      }
     }
 
     // Grant admin privileges
