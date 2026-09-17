@@ -45,7 +45,7 @@ export function AdminLogin({ onAdminLogin, onGoToChat }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0c1317] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 h-dvh min-h-dvh z-50 bg-[#0c1317] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="absolute top-0 left-0 right-0 h-44 bg-gradient-to-b from-purple-800/80 to-[#0c1317] -z-10" />
 
       <div className="bg-[#111b21] border border-purple-500/30 rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-md text-[#e9edef] my-auto">

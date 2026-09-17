@@ -81,7 +81,7 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
   return (
     <div
       id={`msg-${message.id}`}
-      className={`group relative flex flex-col mb-1.5 max-w-[90%] sm:max-w-[70%] md:max-w-[60%] select-text ${
+      className={`group relative flex flex-col mb-1.5 max-w-[90%] sm:max-w-[70%] md:max-w-[60%] select-none touch-no-select ${
         isOut ? 'ml-auto items-end' : 'mr-auto items-start'
       }`}
       onContextMenu={handleContextMenu}

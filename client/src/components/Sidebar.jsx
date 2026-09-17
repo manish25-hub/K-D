@@ -45,7 +45,7 @@ export function Sidebar({
   };
 
   return (
-    <aside className="w-full md:w-80 lg:w-96 h-full bg-[#111b21] border-r border-[#222e35] flex flex-col shrink-0 select-none">
+    <aside className="w-full h-full bg-[#111b21] border-r border-[#222e35] flex flex-col shrink-0 select-none">
       {/* Header */}
       <div className="h-16 bg-[#202c33] px-3 sm:px-4 flex items-center justify-between border-b border-[#2a3942]">
         <div className="flex items-center gap-3">

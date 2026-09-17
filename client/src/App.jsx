@@ -246,7 +246,7 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div className="h-screen w-screen bg-[#0c1317] flex items-center justify-center">
+      <div className="h-dvh min-h-dvh w-screen bg-[#0c1317] flex items-center justify-center">
         <div className="text-[#8696a0] text-sm animate-pulse">Loading K_D ROOM...</div>
       </div>
     );
@@ -292,7 +292,7 @@ export default function App() {
 
   return (
     <div
-      className="flex h-screen w-screen bg-[#0c1317] overflow-hidden select-none"
+      className="flex h-dvh min-h-dvh w-screen bg-[#0c1317] overflow-hidden select-none"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -306,8 +306,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Sidebar */}
-      <div className={`${mobileView === 'sidebar' ? 'flex' : 'hidden'} md:flex h-full w-full md:w-80 lg:w-96 shrink-0`}>
+      {/* Sidebar: Fluid 1/3 width on desktop, full screen on mobile when active */}
+      <div className={`${mobileView === 'sidebar' ? 'flex' : 'hidden'} md:flex h-full w-full md:w-1/3 md:min-w-[320px] md:max-w-[420px] shrink-0`}>
         <Sidebar
           currentUser={user}
           isAdmin={isAdmin}
@@ -323,8 +323,8 @@ export default function App() {
         />
       </div>
 
-      {/* Main Chat */}
-      <main className={`${mobileView === 'chat' ? 'flex' : 'hidden'} md:flex flex-1 flex-col h-full bg-[#0b141a] relative min-w-0`}>
+      {/* Main Chat: Fluid 2/3 width on desktop, full screen on mobile when active */}
+      <main className={`${mobileView === 'chat' ? 'flex' : 'hidden'} md:flex flex-1 w-full md:w-2/3 flex-col h-full bg-[#0b141a] relative min-w-0`}>
         <ChatHeader
           friendName={activeFriendName}
           isFriendOnline={isFriendOnline}

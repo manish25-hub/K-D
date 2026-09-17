@@ -73,7 +73,7 @@ export function AuthModal({ initialRoom, onAuth }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0c1317] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 h-dvh min-h-dvh z-50 bg-[#0c1317] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="absolute top-0 left-0 right-0 h-40 sm:h-44 bg-[#00a884] -z-10" />
 
       <div className="bg-[#111b21] border border-[#202c33] rounded-2xl shadow-2xl p-5 sm:p-8 w-full max-w-md text-[#e9edef] my-auto">

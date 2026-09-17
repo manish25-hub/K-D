@@ -96,7 +96,7 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0c1317] flex flex-col text-[#e9edef] overflow-hidden select-none animate-in fade-in duration-150">
+    <div className="fixed inset-0 h-dvh min-h-dvh z-50 bg-[#0c1317] flex flex-col text-[#e9edef] overflow-hidden select-none animate-in fade-in duration-150">
       {/* Top Navbar */}
       <header className="h-16 bg-[#111b21] border-b border-[#202c33] px-4 sm:px-6 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">

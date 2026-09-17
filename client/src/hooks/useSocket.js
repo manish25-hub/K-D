@@ -11,7 +11,8 @@ export function useSocket(room, username) {
   useEffect(() => {
     if (!room || !username) return;
 
-    const socket = io({ transports: ['websocket', 'polling'], autoConnect: true });
+    const socketUrl = typeof window !== 'undefined' ? window.location.origin : '';
+    const socket = io(socketUrl, { transports: ['websocket', 'polling'], autoConnect: true });
     socketRef.current = socket;
 
     socket.on('connect', () => {
