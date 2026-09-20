@@ -19,7 +19,9 @@ router.post('/auth/register', async (req, res) => {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  if (username.length < 2 || username.length > 30) {
+  const cleanUsername = username.trim();
+
+  if (cleanUsername.length < 2 || cleanUsername.length > 30) {
     return res.status(400).json({ error: 'Username must be 2-30 characters' });
   }
 
@@ -28,9 +30,15 @@ router.post('/auth/register', async (req, res) => {
   }
 
   try {
-    const user = await createUser(username.trim(), password);
+    // Exact case-sensitive duplicate check
+    const existing = await getUserByUsername(cleanUsername);
+    if (existing) {
+      return res.status(409).json({ error: 'Username is already in use.' });
+    }
+
+    const user = await createUser(cleanUsername, password);
     if (!user) {
-      return res.status(409).json({ error: 'Username is already taken' });
+      return res.status(409).json({ error: 'Username is already in use.' });
     }
 
     const token = generateToken();
@@ -43,6 +51,9 @@ router.post('/auth/register', async (req, res) => {
     });
   } catch (err) {
     console.error('Registration error:', err);
+    if (err.code === '23505' || err.message?.includes('UNIQUE') || err.message?.includes('unique') || err.message?.includes('duplicate')) {
+      return res.status(409).json({ error: 'Username is already in use.' });
+    }
     return res.status(500).json({ error: 'Failed to create user account' });
   }
 });

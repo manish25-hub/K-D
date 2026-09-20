@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  Check, CheckCheck, Download, FileText, Star,
+  Check, CheckCheck, Clock, Download, FileText, Star,
   FileSpreadsheet, FileArchive, FileCode, File, Ban,
   MoreVertical, Reply
 } from 'lucide-react';
@@ -299,9 +299,15 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
           <span>{formatTime(message.timestamp)}</span>
           {isOut && (
             <span>
-              {message.status === 'read' ? <CheckCheck size={15} className="text-[#53bdeb]" /> :
-               message.status === 'delivered' ? <CheckCheck size={15} className="text-[#8696a0]" /> :
-               <Check size={15} className="text-[#8696a0]" />}
+              {message.status === 'pending' ? (
+                <Clock size={12} className="text-[#8696a0] animate-pulse" />
+              ) : message.status === 'read' ? (
+                <CheckCheck size={15} className="text-[#53bdeb]" />
+              ) : message.status === 'delivered' ? (
+                <CheckCheck size={15} className="text-[#8696a0]" />
+              ) : (
+                <Check size={15} className="text-[#8696a0]" />
+              )}
             </span>
           )}
         </div>

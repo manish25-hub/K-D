@@ -124,7 +124,7 @@ export function AuthModal({ initialRoom, onAuth }) {
             <input
               type="text" required value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. Manish" autoFocus
+              placeholder="" autoFocus
               className="w-full bg-[#202c33] border border-[#2a3942] focus:border-[#00a884] rounded-xl px-4 py-2.5 text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none transition-colors"
             />
           </div>

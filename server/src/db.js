@@ -94,7 +94,7 @@ async function initDatabase() {
     sqliteDb.exec(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
-        username TEXT UNIQUE COLLATE NOCASE NOT NULL,
+        username TEXT UNIQUE NOT NULL,
         password_hash TEXT NOT NULL,
         salt TEXT NOT NULL,
         is_admin INTEGER DEFAULT 0,
@@ -317,12 +317,12 @@ async function verifyUser(username, password) {
   let row = null;
   if (isPostgres) {
     const res = await pgPool.query(
-      `SELECT * FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      `SELECT * FROM users WHERE username = $1 LIMIT 1`,
       [username]
     );
     row = res.rows[0];
   } else {
-    row = sqliteDb.prepare(`SELECT * FROM users WHERE username = ? COLLATE NOCASE`).get(username);
+    row = sqliteDb.prepare(`SELECT * FROM users WHERE username = ?`).get(username);
   }
 
   if (!row) return null;
@@ -342,12 +342,12 @@ async function getUserByUsername(username) {
   let row = null;
   if (isPostgres) {
     const res = await pgPool.query(
-      `SELECT id, username, is_admin, created_at FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      `SELECT id, username, is_admin, created_at FROM users WHERE username = $1 LIMIT 1`,
       [username]
     );
     row = res.rows[0];
   } else {
-    row = sqliteDb.prepare(`SELECT id, username, is_admin, created_at FROM users WHERE username = ? COLLATE NOCASE`).get(username);
+    row = sqliteDb.prepare(`SELECT id, username, is_admin, created_at FROM users WHERE username = ?`).get(username);
   }
 
   if (!row) return null;
@@ -363,12 +363,12 @@ async function setUserAdmin(username, isAdmin = true) {
   const adminVal = isAdmin ? 1 : 0;
   if (isPostgres) {
     const res = await pgPool.query(
-      `UPDATE users SET is_admin = $1 WHERE LOWER(username) = LOWER($2)`,
+      `UPDATE users SET is_admin = $1 WHERE username = $2`,
       [adminVal, username]
     );
     return res.rowCount > 0;
   } else {
-    return sqliteDb.prepare(`UPDATE users SET is_admin = ? WHERE username = ? COLLATE NOCASE`)
+    return sqliteDb.prepare(`UPDATE users SET is_admin = ? WHERE username = ?`)
       .run(adminVal, username).changes > 0;
   }
 }
@@ -501,6 +501,18 @@ async function markMessagesAsRead(room, readerName) {
   }
 }
 
+async function markMessageAsDelivered(messageId) {
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `UPDATE messages SET status = 'delivered' WHERE id = $1 AND status = 'sent'`,
+      [messageId]
+    );
+    return res.rowCount > 0;
+  } else {
+    return sqliteDb.prepare(`UPDATE messages SET status = 'delivered' WHERE id = ? AND status = 'sent'`).run(messageId).changes > 0;
+  }
+}
+
 async function softDeleteMessage(id, deletedBy) {
   if (isPostgres) {
     const res = await pgPool.query(
@@ -605,7 +617,7 @@ async function getAllUsers() {
         u.username,
         u.is_admin,
         u.created_at,
-        (SELECT COUNT(*) FROM messages WHERE LOWER(sender) = LOWER(u.username)) as message_count
+        (SELECT COUNT(*) FROM messages WHERE sender = u.username) as message_count
       FROM users u
       ORDER BY u.created_at DESC
     `);
@@ -617,7 +629,7 @@ async function getAllUsers() {
         u.username,
         u.is_admin,
         u.created_at,
-        (SELECT COUNT(*) FROM messages WHERE sender = u.username COLLATE NOCASE) as message_count
+        (SELECT COUNT(*) FROM messages WHERE sender = u.username) as message_count
       FROM users u
       ORDER BY u.created_at DESC
     `).all();
@@ -805,6 +817,7 @@ module.exports = {
   saveMessage,
   getMessages,
   markMessagesAsRead,
+  markMessageAsDelivered,
   softDeleteMessage,
   toggleStarMessage,
   getMessage,

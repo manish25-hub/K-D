@@ -3,6 +3,7 @@ const {
   saveMessage,
   getMessages,
   markMessagesAsRead,
+  markMessageAsDelivered,
   softDeleteMessage,
   toggleStarMessage,
   getSubscriptionsForRoomExcept,
@@ -44,7 +45,7 @@ function setupSocketIO(io) {
       }
     });
 
-    socket.on('send_message', async (data) => {
+    socket.on('send_message', async (data, callback) => {
       try {
         const { id, room, sender, text, iv, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
         if (!room || !sender) return;
@@ -74,6 +75,11 @@ function setupSocketIO(io) {
           parentMessageId: parentMessageId || replyTo?.id || null
         };
         const saved = await saveMessage(newMsg);
+
+        if (typeof callback === 'function') {
+          callback({ status: 'sent', id: saved.id, timestamp: saved.timestamp });
+        }
+
         io.to(room).emit('receive_message', { ...saved, isDeleted: false, isStarred: false });
 
         // Dispatch disguised stealth push notifications to offline / backgrounded room members
@@ -91,6 +97,21 @@ function setupSocketIO(io) {
         }
       } catch (err) {
         console.error('[Socket send_message error]:', err);
+        if (typeof callback === 'function') {
+          callback({ error: 'Failed to send message' });
+        }
+      }
+    });
+
+    socket.on('message_delivered', async ({ room, messageId, sender }) => {
+      try {
+        const targetRoom = room || currentRoom;
+        if (messageId && targetRoom) {
+          await markMessageAsDelivered(messageId);
+          io.to(targetRoom).emit('message_delivered', { messageId, room: targetRoom });
+        }
+      } catch (err) {
+        console.error('[Socket message_delivered error]:', err);
       }
     });
 
@@ -104,9 +125,11 @@ function setupSocketIO(io) {
 
     socket.on('mark_read', async ({ room, user }) => {
       try {
-        if (room && user) {
-          await markMessagesAsRead(room, user);
-          socket.to(room).emit('messages_read', { room, reader: user });
+        const targetRoom = room || currentRoom;
+        const targetUser = user || currentUser;
+        if (targetRoom && targetUser) {
+          await markMessagesAsRead(targetRoom, targetUser);
+          io.to(targetRoom).emit('messages_read', { room: targetRoom, reader: targetUser });
         }
       } catch (err) {
         console.error('[Socket mark_read error]:', err);
