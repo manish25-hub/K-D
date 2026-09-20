@@ -12,9 +12,10 @@ const {
   getAllUsers,
   getSystemStats,
   deleteRoom,
+  deleteUser,
   clearOldMessages
 } = require('../db');
-const { activeTokens } = require('./auth');
+const { activeTokens, revokeUserTokens } = require('./auth');
 
 const router = express.Router();
 
@@ -198,6 +199,28 @@ router.get('/admin/users', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('Admin get users error:', err);
     return res.status(500).json({ error: 'Failed to retrieve users' });
+  }
+});
+
+// DELETE /api/admin/users/:id: Drop user record and invalidate active session tokens
+router.delete('/admin/users/:id', requireAdmin, async (req, res) => {
+  const { id } = req.params;
+  try {
+    const { deleted, username } = await deleteUser(id);
+    if (!deleted) {
+      return res.status(404).json({ error: 'User account not found' });
+    }
+    if (username) {
+      revokeUserTokens(username);
+    }
+    console.log(`[Admin] Permanently deleted user account: ${username || id}`);
+    return res.json({
+      success: true,
+      message: `User account "${username || id}" was permanently deleted.`
+    });
+  } catch (err) {
+    console.error('Admin delete user error:', err);
+    return res.status(500).json({ error: 'Failed to delete user account' });
   }
 });
 

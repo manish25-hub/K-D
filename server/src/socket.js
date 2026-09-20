@@ -42,16 +42,18 @@ function setupSocketIO(io) {
 
     socket.on('send_message', async (data) => {
       try {
-        const { room, sender, text, type, fileUrl, fileName, fileSize, fileType } = data;
+        const { room, sender, text, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
         if (!room || !sender) return;
         const newMsg = {
           id: uuidv4(), room, sender, text: text || '', type: type || 'text',
           fileUrl: fileUrl || null, fileName: fileName || null,
           fileSize: fileSize || null, fileType: fileType || null,
-          timestamp: Date.now(), status: 'sent'
+          timestamp: Date.now(), status: 'sent',
+          replyTo: replyTo || (parentMessageId ? { id: parentMessageId } : null),
+          parentMessageId: parentMessageId || replyTo?.id || null
         };
-        await saveMessage(newMsg);
-        io.to(room).emit('receive_message', { ...newMsg, isDeleted: false, isStarred: false });
+        const saved = await saveMessage(newMsg);
+        io.to(room).emit('receive_message', { ...saved, isDeleted: false, isStarred: false });
       } catch (err) {
         console.error('[Socket send_message error]:', err);
       }

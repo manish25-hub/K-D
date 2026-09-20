@@ -55,6 +55,9 @@ export default function App() {
   const [contextMenu, setContextMenu] = useState(null); // { x, y, message }
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  // Active reply context state
+  const [replyToMessage, setReplyToMessage] = useState(null);
+
   const messagesEndRef = useRef(null);
 
   // Browser back/forward button navigation sync
@@ -154,6 +157,7 @@ export default function App() {
     setIsAuthenticated(false);
     setIsAdminView(false);
     setMobileView('chat');
+    setReplyToMessage(null);
   };
 
   const handleChangeRoom = (newRoom) => {
@@ -161,6 +165,7 @@ export default function App() {
     localStorage.setItem('kd_room', newRoom);
     setMobileView('chat');
     setIsAdminView(false);
+    setReplyToMessage(null);
   };
 
   const openAdminView = () => {
@@ -319,7 +324,6 @@ export default function App() {
           isFriendOnline={isFriendOnline}
           onLogout={handleLogout}
           onSelectChat={() => setMobileView('chat')}
-          onOpenAdmin={openAdminView}
         />
       </div>
 
@@ -335,7 +339,6 @@ export default function App() {
           onToggleSearch={() => setShowSearch((p) => !p)}
           onLogout={handleLogout}
           onBack={() => setMobileView('sidebar')}
-          onOpenAdmin={openAdminView}
         />
 
         {/* Message search bar */}
@@ -404,6 +407,7 @@ export default function App() {
                     currentUser={user}
                     onMediaClick={setLightboxMedia}
                     onContextMenu={handleContextMenu}
+                    onReply={setReplyToMessage}
                   />
                 </React.Fragment>
               );
@@ -418,6 +422,8 @@ export default function App() {
           onFileSelect={setPendingFile}
           onAudioRecordSend={handleAudioRecordSend}
           onTyping={sendTyping}
+          replyTo={replyToMessage}
+          onCancelReply={() => setReplyToMessage(null)}
         />
       </main>
 
@@ -458,6 +464,7 @@ export default function App() {
           onClose={() => setContextMenu(null)}
           onDelete={(msg) => { setDeleteTarget(msg); setContextMenu(null); }}
           onToggleStar={handleToggleStar}
+          onReply={setReplyToMessage}
         />
       )}
 

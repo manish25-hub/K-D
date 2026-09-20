@@ -7,7 +7,8 @@ import {
   Image as ImageIcon,
   FileText,
   Music,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
 
@@ -17,7 +18,9 @@ export function ChatInput({
   onSendMessage,
   onFileSelect,
   onAudioRecordSend,
-  onTyping
+  onTyping,
+  replyTo,
+  onCancelReply
 }) {
   const [text, setText] = useState('');
   const [showAttachMenu, setShowAttachMenu] = useState(false);
@@ -34,6 +37,13 @@ export function ChatInput({
     cancelRecording
   } = useAudioRecorder();
 
+  // Focus input when replyTo changes
+  useEffect(() => {
+    if (replyTo && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [replyTo]);
+
   // Typing debounce
   useEffect(() => {
     if (text.length > 0) {
@@ -48,10 +58,22 @@ export function ChatInput({
   const handleSend = () => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    onSendMessage({ text: trimmed, type: 'text' });
+    onSendMessage({
+      text: trimmed,
+      type: 'text',
+      replyTo: replyTo ? {
+        id: replyTo.id,
+        sender: replyTo.sender,
+        text: replyTo.text,
+        type: replyTo.type,
+        fileName: replyTo.fileName
+      } : null,
+      parentMessageId: replyTo?.id || null
+    });
     setText('');
     setShowEmojiPicker(false);
     setShowAttachMenu(false);
+    onCancelReply?.();
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
@@ -103,8 +125,34 @@ export function ChatInput({
   };
 
   return (
-    <div className="relative bg-[#202c33] px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-end gap-1.5 sm:gap-2 border-t border-[#2a3942]">
-      {/* Hidden File Input */}
+    <div className="relative bg-[#202c33] border-t border-[#2a3942] flex flex-col">
+      {/* Reply Context Preview Box */}
+      {replyTo && (
+        <div className="bg-[#1f2c34] px-3 sm:px-4 py-2 flex items-center justify-between border-l-4 border-[#00a884] border-b border-[#2a3942] animate-in slide-in-from-bottom-2 duration-150 shadow-inner">
+          <div className="flex flex-col min-w-0 pr-2">
+            <span className="font-semibold text-[#00a884] text-xs truncate">
+              Replying to {replyTo.sender}
+            </span>
+            <span className="text-[#8696a0] text-xs truncate mt-0.5">
+              {replyTo.type === 'image' ? '📷 Photo' :
+               replyTo.type === 'video' ? '📹 Video' :
+               replyTo.type === 'audio' ? '🎵 Voice message' :
+               replyTo.type === 'file' ? `📄 ${replyTo.fileName || 'Document'}` :
+               replyTo.text || 'Message'}
+            </span>
+          </div>
+          <button
+            onClick={onCancelReply}
+            className="p-1.5 hover:bg-[#111b21] active:bg-[#111b21] rounded-full text-[#8696a0] hover:text-[#e9edef] transition-colors shrink-0"
+            title="Cancel reply"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-end gap-1.5 sm:gap-2">
+        {/* Hidden File Input */}
       <input
         type="file"
         ref={fileInputRef}
@@ -259,6 +307,7 @@ export function ChatInput({
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Star, Trash2, Copy, Download } from 'lucide-react';
+import { Star, Trash2, Copy, Download, Reply } from 'lucide-react';
 
-export function ContextMenu({ x, y, message, currentUser, onClose, onDelete, onToggleStar, onCopyText }) {
+export function ContextMenu({ x, y, message, currentUser, onClose, onDelete, onToggleStar, onCopyText, onReply }) {
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -56,6 +56,15 @@ export function ContextMenu({ x, y, message, currentUser, onClose, onDelete, onT
         style={style}
         className="bg-[#233138] border border-[#2a3942] rounded-xl shadow-2xl py-1.5 min-w-[180px] z-[100] animate-in fade-in zoom-in-95 duration-100"
       >
+        {/* Reply */}
+        <button
+          onClick={() => { onReply?.(message); onClose(); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 sm:py-2 text-sm text-[#e9edef] hover:bg-[#111b21] active:bg-[#111b21] transition-colors text-left"
+        >
+          <Reply size={16} className="text-[#00a884]" />
+          <span>Reply</span>
+        </button>
+
         {/* Star / Unstar */}
         <button
           onClick={() => { onToggleStar(message.id, !message.isStarred); onClose(); }}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Folder, LogOut, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Search, Folder, LogOut, ArrowLeft } from 'lucide-react';
 import { getAvatarColor, getInitials } from '../utils/formatters';
 
 export function ChatHeader({
@@ -11,8 +11,7 @@ export function ChatHeader({
   onToggleMediaDrawer,
   onToggleSearch,
   onLogout,
-  onBack,
-  onOpenAdmin
+  onBack
 }) {
   return (
     <div className="h-16 bg-[#202c33] px-3 sm:px-4 flex items-center justify-between border-b border-[#2a3942] z-20 shrink-0">
@@ -45,19 +44,6 @@ export function ChatHeader({
       </div>
 
       <div className="flex items-center gap-0.5 sm:gap-1.5 text-[#aebac1]">
-        {onOpenAdmin && (
-          <button
-            onClick={onOpenAdmin}
-            className={`p-2 rounded-full transition-colors ${
-              isAdmin
-                ? 'text-purple-400 hover:bg-purple-500/20 hover:text-purple-300'
-                : 'hover:bg-[#111b21]/60 hover:text-[#e9edef]'
-            }`}
-            title={isAdmin ? "Open Developer Console" : "Developer Access"}
-          >
-            <ShieldCheck size={18} />
-          </button>
-        )}
         <button onClick={onToggleSearch} className="p-2 hover:bg-[#111b21]/60 hover:text-[#e9edef] rounded-full transition-colors" title="Search in chat">
           <Search size={18} />
         </button>

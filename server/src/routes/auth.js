@@ -115,5 +115,15 @@ router.post('/auth/logout', (req, res) => {
   return res.json({ success: true });
 });
 
+function revokeUserTokens(username) {
+  if (!username) return;
+  for (const [token, session] of activeTokens.entries()) {
+    if (session.username && session.username.toLowerCase() === username.toLowerCase()) {
+      activeTokens.delete(token);
+    }
+  }
+}
+
 module.exports = router;
 module.exports.activeTokens = activeTokens;
+module.exports.revokeUserTokens = revokeUserTokens;

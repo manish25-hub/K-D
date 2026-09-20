@@ -1,8 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Check, CheckCheck, Download, FileText, Star,
   FileSpreadsheet, FileArchive, FileCode, File, Ban,
-  MoreVertical
+  MoreVertical, Reply
 } from 'lucide-react';
 import { formatTime, formatFileSize } from '../utils/formatters';
 import { AudioPlayer } from './AudioPlayer';
@@ -17,29 +17,83 @@ function getFileIcon(fileName = '') {
   return <File size={28} className="text-purple-400" />;
 }
 
-export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu }) {
+export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply }) {
   const isOut = message.sender === currentUser;
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const touchStartRef = useRef({ x: 0, y: 0 });
   const touchTimerRef = useRef(null);
+  const THRESHOLD = 50;
 
   const handleContextMenu = (e) => {
     e.preventDefault();
     onContextMenu(e, message);
   };
 
-  // Mobile long-press detection
+  // Mobile touch handlers for swipe-to-reply and long-press
   const handleTouchStart = (e) => {
     const touch = e.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+
     touchTimerRef.current = setTimeout(() => {
       onContextMenu({ clientX: touch.clientX, clientY: touch.clientY, preventDefault: () => {} }, message);
-    }, 500);
+    }, 450);
+  };
+
+  const handleTouchMove = (e) => {
+    const touch = e.touches[0];
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = touch.clientY - touchStartRef.current.y;
+
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    }
+
+    // Only allow swipe right when horizontal drag is dominant
+    if (dx > 0 && dx > Math.abs(dy)) {
+      const clamped = Math.min(dx * 0.75, 75);
+      setDragOffset(clamped);
+      setIsDragging(true);
+    }
   };
 
   const handleTouchEnd = () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    if (dragOffset >= THRESHOLD) {
+      onReply?.(message);
+      if (navigator.vibrate) navigator.vibrate(35);
+    }
+    setDragOffset(0);
+    setIsDragging(false);
   };
 
-  const handleTouchMove = () => {
-    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+  // Desktop mouse drag support for swipe-to-reply
+  const handleMouseDown = (e) => {
+    if (e.button !== 0) return; // left click only
+    const startX = e.clientX;
+    let currentOffset = 0;
+
+    const onMouseMove = (moveEvent) => {
+      const dx = moveEvent.clientX - startX;
+      if (dx > 5) {
+        currentOffset = Math.min(dx * 0.65, 75);
+        setDragOffset(currentOffset);
+        setIsDragging(true);
+      }
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      if (currentOffset >= THRESHOLD) {
+        onReply?.(message);
+      }
+      setDragOffset(0);
+      setIsDragging(false);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
   };
 
   const handleDropdownClick = (e) => {
@@ -88,10 +142,31 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchMove={handleTouchMove}
+      onMouseDown={handleMouseDown}
     >
-      <div className={`relative rounded-lg shadow-sm text-sm p-2 transition-colors ${
-        isOut ? 'bg-[#005c4b] text-[#e9edef] rounded-tr-none bubble-out' : 'bg-[#202c33] text-[#e9edef] rounded-tl-none bubble-in'
-      }`}>
+      {/* Floating Reply Icon indicator that emerges as user drags/swipes right */}
+      <div
+        style={{
+          opacity: Math.min(dragOffset / (THRESHOLD * 0.7), 1),
+          transform: `scale(${Math.min(0.5 + (dragOffset / THRESHOLD) * 0.5, 1.15)})`,
+          transition: isDragging ? 'none' : 'opacity 0.2s, transform 0.2s'
+        }}
+        className={`absolute -left-10 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center pointer-events-none shadow-md z-10 ${
+          dragOffset >= THRESHOLD ? 'bg-[#00a884] text-white ring-2 ring-emerald-400/50' : 'bg-[#202c33] text-[#8696a0]'
+        }`}
+      >
+        <Reply size={15} />
+      </div>
+
+      <div
+        style={{
+          transform: `translateX(${dragOffset}px)`,
+          transition: isDragging ? 'none' : 'transform 0.2s cubic-bezier(0.2, 0, 0, 1)'
+        }}
+        className={`relative rounded-lg shadow-sm text-sm p-2 transition-colors cursor-grab active:cursor-grabbing ${
+          isOut ? 'bg-[#005c4b] text-[#e9edef] rounded-tr-none bubble-out' : 'bg-[#202c33] text-[#e9edef] rounded-tl-none bubble-in'
+        }`}
+      >
         {/* Sender and menu button row */}
         <div className="flex items-center justify-between gap-2 mb-0.5">
           {!isOut ? (
@@ -104,11 +179,43 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
           <button
             onClick={handleDropdownClick}
             className="opacity-60 sm:opacity-0 group-hover:opacity-100 p-0.5 -mr-0.5 -mt-0.5 text-[#8696a0] hover:text-[#e9edef] rounded transition-opacity"
-            title="Options (Star, Delete)"
+            title="Options (Reply, Star, Delete)"
           >
             <MoreVertical size={14} />
           </button>
         </div>
+
+        {/* WhatsApp Quoted Reply Preview */}
+        {message.replyTo && (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              const targetEl = document.getElementById(`msg-${message.replyTo.id}`);
+              if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetEl.classList.add('ring-2', 'ring-[#00a884]');
+                setTimeout(() => targetEl.classList.remove('ring-2', 'ring-[#00a884]'), 1200);
+              }
+            }}
+            className={`mb-1.5 p-2 rounded-md border-l-4 cursor-pointer text-xs select-none transition-all hover:brightness-110 active:opacity-80 shadow-sm ${
+              isOut
+                ? 'bg-[#025142] border-[#25d366] text-[#e9edef]'
+                : 'bg-[#182229] border-[#00a884] text-[#e9edef]'
+            }`}
+            title="Click to jump to original message"
+          >
+            <div className="font-semibold text-[11px] text-[#25d366] truncate">
+              {message.replyTo.sender || 'Original Message'}
+            </div>
+            <div className="text-[#8696a0] text-[11px] truncate mt-0.5">
+              {message.replyTo.type === 'image' ? '📷 Photo' :
+               message.replyTo.type === 'video' ? '📹 Video' :
+               message.replyTo.type === 'audio' ? '🎵 Voice message' :
+               message.replyTo.type === 'file' ? `📄 ${message.replyTo.fileName || 'Document'}` :
+               message.replyTo.text || 'Message'}
+            </div>
+          </div>
+        )}
 
         {/* Image */}
         {message.type === 'image' && (

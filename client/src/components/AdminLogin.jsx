@@ -117,8 +117,9 @@ export function AdminLogin({ onAdminLogin, onGoToChat }) {
                 required
                 value={passkey}
                 onChange={(e) => setPasskey(e.target.value)}
-                placeholder="master-25"
-                className="w-full bg-[#202c33] border border-[#2a3942] focus:border-purple-500 rounded-xl px-4 py-2.5 pl-10 pr-11 text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none transition-colors font-mono"
+                placeholder=""
+                autoComplete="new-password"
+                className="w-full bg-[#202c33] border border-[#2a3942] focus:border-purple-500 rounded-xl px-4 py-2.5 pl-10 pr-11 text-sm text-[#e9edef] focus:outline-none transition-colors font-mono"
               />
               <KeyRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8696a0]" />
               <button

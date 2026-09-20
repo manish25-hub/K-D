@@ -63,11 +63,18 @@ async function initDatabase() {
           is_deleted INTEGER DEFAULT 0,
           deleted_by VARCHAR(64),
           is_starred INTEGER DEFAULT 0,
-          starred_by VARCHAR(64)
+          starred_by VARCHAR(64),
+          reply_to_id VARCHAR(64),
+          reply_to_sender VARCHAR(64),
+          reply_to_text TEXT
         );
 
         CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
         CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
+
+        ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id VARCHAR(64);
+        ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_sender VARCHAR(64);
+        ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_text TEXT;
       `);
       console.log('[K_D ROOM Database] PostgreSQL tables and indexes verified.');
     } catch (err) {
@@ -99,12 +106,19 @@ async function initDatabase() {
         is_deleted INTEGER DEFAULT 0,
         deleted_by TEXT,
         is_starred INTEGER DEFAULT 0,
-        starred_by TEXT
+        starred_by TEXT,
+        reply_to_id TEXT,
+        reply_to_sender TEXT,
+        reply_to_text TEXT
       );
 
       CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
       CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
     `);
+
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_id TEXT`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_sender TEXT`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_text TEXT`); } catch (e) {}
   }
 }
 
@@ -212,6 +226,7 @@ async function setUserAdmin(username, isAdmin = true) {
 // ─── MESSAGES ─────────────────────────────────────────
 
 async function saveMessage(msg) {
+  const replyTo = msg.replyTo || (msg.parentMessageId ? { id: msg.parentMessageId } : null);
   const record = {
     id: msg.id,
     room: msg.room,
@@ -227,29 +242,47 @@ async function saveMessage(msg) {
     is_deleted: 0,
     deleted_by: null,
     is_starred: 0,
-    starred_by: null
+    starred_by: null,
+    reply_to_id: replyTo?.id || null,
+    reply_to_sender: replyTo?.sender || null,
+    reply_to_text: replyTo?.text || null
   };
 
   if (isPostgres) {
     await pgPool.query(
       `INSERT INTO messages 
-       (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+       (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
         record.id, record.room, record.sender, record.text, record.type,
         record.file_url, record.file_name, record.file_size, record.file_type,
         record.timestamp, record.status, record.is_deleted, record.deleted_by,
-        record.is_starred, record.starred_by
+        record.is_starred, record.starred_by,
+        record.reply_to_id, record.reply_to_sender, record.reply_to_text
       ]
     );
   } else {
     sqliteDb.prepare(`
-      INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by)
-      VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by)
+      INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
+      VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by, @reply_to_id, @reply_to_sender, @reply_to_text)
     `).run(record);
   }
 
-  return record;
+  return {
+    ...record,
+    fileUrl: record.file_url,
+    fileName: record.file_name,
+    fileSize: record.file_size,
+    fileType: record.file_type,
+    isDeleted: false,
+    isStarred: false,
+    replyTo: record.reply_to_id ? {
+      id: record.reply_to_id,
+      sender: record.reply_to_sender,
+      text: record.reply_to_text
+    } : null,
+    parentMessageId: record.reply_to_id
+  };
 }
 
 async function getMessages(room) {
@@ -279,7 +312,13 @@ async function getMessages(room) {
     isDeleted: Number(r.is_deleted) === 1,
     deletedBy: r.deleted_by,
     isStarred: Number(r.is_starred) === 1,
-    starredBy: r.starred_by
+    starredBy: r.starred_by,
+    replyTo: r.reply_to_id ? {
+      id: r.reply_to_id,
+      sender: r.reply_to_sender,
+      text: r.reply_to_text
+    } : null,
+    parentMessageId: r.reply_to_id || null
   }));
 }
 
@@ -482,6 +521,20 @@ async function clearOldMessages(days = 30) {
   }
 }
 
+async function deleteUser(id) {
+  if (isPostgres) {
+    const userRes = await pgPool.query('SELECT username FROM users WHERE id = $1', [id]);
+    const username = userRes.rows[0]?.username;
+    const res = await pgPool.query('DELETE FROM users WHERE id = $1', [id]);
+    return { deleted: res.rowCount > 0, username };
+  } else {
+    const row = sqliteDb.prepare('SELECT username FROM users WHERE id = ?').get(id);
+    const username = row?.username;
+    const res = sqliteDb.prepare('DELETE FROM users WHERE id = ?').run(id);
+    return { deleted: res.changes > 0, username };
+  }
+}
+
 module.exports = {
   isPostgres: () => isPostgres,
   createUser,
@@ -498,5 +551,6 @@ module.exports = {
   getAllUsers,
   getSystemStats,
   deleteRoom,
+  deleteUser,
   clearOldMessages
 };

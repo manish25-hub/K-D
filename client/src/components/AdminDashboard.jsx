@@ -132,6 +132,29 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
     }
   };
 
+  const handleDeleteUser = async (userId, username) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete user "${username}"? This will drop their account record and clear active sessions.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        fetchAdminData();
+      } else {
+        alert(data.error || 'Failed to delete user.');
+      }
+    } catch (err) {
+      console.error('Failed to delete user:', err);
+      alert('Network error while deleting user.');
+    }
+  };
+
   const filteredRooms = rooms.filter((r) =>
     r.room.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -519,6 +542,7 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
                     <th className="px-4 py-3">Role</th>
                     <th className="px-4 py-3">Messages Sent</th>
                     <th className="px-4 py-3">Registered On</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#202c33]">
@@ -542,6 +566,16 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
                           day: 'numeric',
                           year: 'numeric'
                         })}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => handleDeleteUser(u.id, u.username)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 hover:text-red-300 rounded-lg text-xs font-medium transition-all active:scale-95 shadow-sm"
+                          title="Permanently delete user account"
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete User</span>
+                        </button>
                       </td>
                     </tr>
                   ))}
