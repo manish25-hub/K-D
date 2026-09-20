@@ -102,30 +102,3 @@
   animation: pulseWave 1s ease-in-out infinite;
 }
 
-/* Fast OS Task-Switcher Privacy Cloak Rules */
-#privacy-fallback-cloak {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 9999999;
-  background-color: #070b12;
-  color: #f1f5f9;
-  flex-direction: column;
-  pointer-events: none;
-  user-select: none;
-  width: 100vw;
-  height: 100dvh;
-}
-
-body.privacy-cloaked #privacy-fallback-cloak {
-  display: flex !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-
-body.privacy-cloaked #root {
-  display: none !important;
-  visibility: hidden !important;
-  opacity: 0 !important;
-}
-

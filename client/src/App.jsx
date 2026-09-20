@@ -76,69 +76,15 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // ── Triple-Hook Privacy Shield Controller with Fast CSS Fallback Cloak ──
+  // ── Secure Task-Switcher Overlay Hook (Linked strictly to visibilitychange) ──
   useEffect(() => {
-    // Synchronous Fast CSS Cloak + React State trigger
-    const activateCloak = () => {
-      // 1. FAST CSS FALLBACK CLOAK: Instant body class toggle (0ms paint before OS snapshot)
-      document.body.classList.add('privacy-cloaked');
-      // 2. FORCEFUL SHIELD ACTION: Toggle React state flag to drop chat layout out of DOM
-      setIsPrivacyShieldActive(true);
-    };
-
-    const deactivateCloak = () => {
-      // RESUME HOOK: Cleanly restore chat components and active room session
-      document.body.classList.remove('privacy-cloaked');
-      setIsPrivacyShieldActive(false);
-    };
-
-    // Global event listeners
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        activateCloak();
-      } else if (document.visibilityState === 'visible') {
-        deactivateCloak();
-      }
+      setIsPrivacyShieldActive(document.visibilityState === 'hidden');
     };
 
-    const handleBlur = () => {
-      activateCloak();
-    };
-
-    const handleFocus = () => {
-      deactivateCloak();
-    };
-
-    const handlePageHide = () => {
-      activateCloak();
-    };
-
-    const handlePageShow = () => {
-      deactivateCloak();
-    };
-
-    const handleBeforeUnload = () => {
-      activateCloak();
-    };
-
-    // Capture phase listeners so hooks fire at the earliest sub-millisecond
-    document.addEventListener('visibilitychange', handleVisibilityChange, true);
-    window.addEventListener('blur', handleBlur, true);
-    window.addEventListener('pagehide', handlePageHide, true);
-    window.addEventListener('beforeunload', handleBeforeUnload, true);
-
-    window.addEventListener('focus', handleFocus, true);
-    window.addEventListener('pageshow', handlePageShow, true);
-
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange, true);
-      window.removeEventListener('blur', handleBlur, true);
-      window.removeEventListener('pagehide', handlePageHide, true);
-      window.removeEventListener('beforeunload', handleBeforeUnload, true);
-
-      window.removeEventListener('focus', handleFocus, true);
-      window.removeEventListener('pageshow', handlePageShow, true);
-      document.body.classList.remove('privacy-cloaked');
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
@@ -323,17 +269,9 @@ export default function App() {
 
   let lastDividerDate = '';
 
-  // ── Forceful Shield Action: Drop chat layout out of DOM and mount fake K-Drama portal ──
-  if (isPrivacyShieldActive || (!isAdminView && !isUnlocked)) {
-    return (
-      <KDramaPortal
-        onUnlockChat={() => {
-          setIsPrivacyShieldActive(false);
-          setIsUnlocked(true);
-        }}
-        isShieldMode={isPrivacyShieldActive}
-      />
-    );
+  // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
+  if (!isAdminView && !isUnlocked) {
+    return <KDramaPortal onUnlockChat={() => setIsUnlocked(true)} />;
   }
 
   if (!authChecked) {
@@ -379,16 +317,69 @@ export default function App() {
 
   // ── Regular chat sign in flow ──
   if (!isAuthenticated) {
-    return <AuthModal initialRoom={room} onAuth={handleAuth} />;
+    return (
+      <div className="relative h-dvh w-screen overflow-hidden">
+        {isPrivacyShieldActive && (
+          <div className="fixed inset-0 z-[9999] bg-[#070b12] flex flex-col justify-between p-6 pointer-events-none select-none">
+            <div className="relative z-10 flex items-center gap-2">
+              <span className="font-extrabold text-lg tracking-wider text-rose-400">
+                KD<span className="text-white">DRAMA</span>
+              </span>
+            </div>
+            <img 
+              src="https://static.tvmaze.com/uploads/images/original_untouched/551/1377828.jpg" 
+              alt="" 
+              className="absolute inset-0 w-full h-full object-cover brightness-[0.35] filter contrast-125 pointer-events-none"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/60 to-transparent pointer-events-none" />
+          </div>
+        )}
+        <AuthModal initialRoom={room} onAuth={handleAuth} />
+      </div>
+    );
   }
 
   return (
     <div
-      className="flex h-dvh min-h-dvh w-screen bg-[#0c1317] overflow-hidden select-none relative"
+      className={`flex h-dvh min-h-dvh w-screen bg-[#0c1317] overflow-hidden select-none relative ${
+        isPrivacyShieldActive ? 'filter blur-sm brightness-50 pointer-events-none' : ''
+      }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {/* Secure Tailwind Task-Switcher Overlay: Active when document.visibilityState === 'hidden' */}
+      {isPrivacyShieldActive && (
+        <div className="fixed inset-0 z-[9999] bg-[#070b12] flex flex-col justify-between p-6 sm:p-12 pointer-events-none select-none animate-in fade-in duration-75">
+          <div className="relative z-10 flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-600 via-purple-600 to-indigo-700 flex items-center justify-center shadow-lg">
+              <span className="text-white text-xs font-bold">▶</span>
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="font-extrabold text-base tracking-wider text-rose-400">
+                KD<span className="text-white">DRAMA</span>
+              </span>
+              <span className="text-[9px] uppercase tracking-widest text-slate-400 font-semibold">
+                Asian Stream HD
+              </span>
+            </div>
+          </div>
+          <div className="relative z-10 max-w-md space-y-2 pb-6">
+            <span className="px-2 py-0.5 bg-rose-600 text-white rounded text-xs font-bold tracking-wide uppercase">
+              TOP 1 GLOBAL
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Squid Game</h1>
+            <p className="text-xs text-rose-300 font-medium">오징어 게임 • 4K ULTRA HD</p>
+          </div>
+          <img 
+            src="https://static.tvmaze.com/uploads/images/original_untouched/551/1377828.jpg" 
+            alt="" 
+            className="absolute inset-0 w-full h-full object-cover brightness-[0.35] filter contrast-125 pointer-events-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/60 to-transparent pointer-events-none" />
+        </div>
+      )}
+
       {/* Drag & Drop overlay */}
       {isDragging && (
         <div className="fixed inset-0 z-50 bg-[#00a884]/20 backdrop-blur-xs border-4 border-dashed border-[#00a884] flex flex-col items-center justify-center pointer-events-none p-4 text-center">
