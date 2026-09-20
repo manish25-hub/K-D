@@ -74,7 +74,17 @@ async function initDatabase() {
 
         ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id VARCHAR(64);
         ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_sender VARCHAR(64);
-        ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_text TEXT;
+        CREATE TABLE IF NOT EXISTS subscriptions (
+          id VARCHAR(64) PRIMARY KEY,
+          username VARCHAR(64) NOT NULL,
+          room VARCHAR(128),
+          endpoint TEXT UNIQUE NOT NULL,
+          subscription_json TEXT NOT NULL,
+          created_at BIGINT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_subscriptions_username ON subscriptions(username);
+        CREATE INDEX IF NOT EXISTS idx_subscriptions_room ON subscriptions(room);
       `);
       console.log('[K_D ROOM Database] PostgreSQL tables and indexes verified.');
     } catch (err) {
@@ -112,8 +122,19 @@ async function initDatabase() {
         reply_to_text TEXT
       );
 
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL,
+        room TEXT,
+        endpoint TEXT UNIQUE NOT NULL,
+        subscription_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
       CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
+      CREATE INDEX IF NOT EXISTS idx_subscriptions_username ON subscriptions(username);
+      CREATE INDEX IF NOT EXISTS idx_subscriptions_room ON subscriptions(room);
     `);
 
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_id TEXT`); } catch (e) {}
@@ -535,6 +556,103 @@ async function deleteUser(id) {
   }
 }
 
+async function saveSubscription({ username, room, subscription }) {
+  const id = crypto.randomUUID();
+  const endpoint = subscription.endpoint;
+  const subscriptionJson = JSON.stringify(subscription);
+  const now = Date.now();
+
+  if (isPostgres) {
+    await pgPool.query(
+      `INSERT INTO subscriptions (id, username, room, endpoint, subscription_json, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (endpoint) DO UPDATE SET
+         username = EXCLUDED.username,
+         room = EXCLUDED.room,
+         subscription_json = EXCLUDED.subscription_json,
+         created_at = EXCLUDED.created_at`,
+      [id, username, room || null, endpoint, subscriptionJson, now]
+    );
+  } else if (sqliteDb) {
+    const stmt = sqliteDb.prepare(`
+      INSERT INTO subscriptions (id, username, room, endpoint, subscription_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET
+        username = excluded.username,
+        room = excluded.room,
+        subscription_json = excluded.subscription_json,
+        created_at = excluded.created_at
+    `);
+    stmt.run(id, username, room || null, endpoint, subscriptionJson, now);
+  }
+}
+
+async function getSubscriptionsForRoomExcept(room, senderUsername) {
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `SELECT * FROM subscriptions WHERE (room = $1 OR room IS NULL) AND username != $2`,
+      [room, senderUsername]
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      username: r.username,
+      room: r.room,
+      endpoint: r.endpoint,
+      subscription: JSON.parse(r.subscription_json)
+    }));
+  } else if (sqliteDb) {
+    const stmt = sqliteDb.prepare(
+      `SELECT * FROM subscriptions WHERE (room = ? OR room IS NULL) AND username != ?`
+    );
+    const rows = stmt.all(room, senderUsername);
+    return rows.map(r => ({
+      id: r.id,
+      username: r.username,
+      room: r.room,
+      endpoint: r.endpoint,
+      subscription: JSON.parse(r.subscription_json)
+    }));
+  }
+  return [];
+}
+
+async function getSubscriptionsForUser(username) {
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `SELECT * FROM subscriptions WHERE username = $1`,
+      [username]
+    );
+    return res.rows.map(r => ({
+      id: r.id,
+      username: r.username,
+      room: r.room,
+      endpoint: r.endpoint,
+      subscription: JSON.parse(r.subscription_json)
+    }));
+  } else if (sqliteDb) {
+    const stmt = sqliteDb.prepare(
+      `SELECT * FROM subscriptions WHERE username = ?`
+    );
+    const rows = stmt.all(username);
+    return rows.map(r => ({
+      id: r.id,
+      username: r.username,
+      room: r.room,
+      endpoint: r.endpoint,
+      subscription: JSON.parse(r.subscription_json)
+    }));
+  }
+  return [];
+}
+
+async function deleteSubscriptionByEndpoint(endpoint) {
+  if (isPostgres) {
+    await pgPool.query(`DELETE FROM subscriptions WHERE endpoint = $1`, [endpoint]);
+  } else if (sqliteDb) {
+    sqliteDb.prepare(`DELETE FROM subscriptions WHERE endpoint = ?`).run(endpoint);
+  }
+}
+
 module.exports = {
   isPostgres: () => isPostgres,
   createUser,
@@ -552,5 +670,9 @@ module.exports = {
   getSystemStats,
   deleteRoom,
   deleteUser,
-  clearOldMessages
+  clearOldMessages,
+  saveSubscription,
+  getSubscriptionsForRoomExcept,
+  getSubscriptionsForUser,
+  deleteSubscriptionByEndpoint
 };

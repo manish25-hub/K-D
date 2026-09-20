@@ -4,8 +4,11 @@ const {
   getMessages,
   markMessagesAsRead,
   softDeleteMessage,
-  toggleStarMessage
+  toggleStarMessage,
+  getSubscriptionsForRoomExcept,
+  deleteSubscriptionByEndpoint
 } = require('./db');
+const { sendStealthPushNotification } = require('./services/pushNotification');
 
 const activeRoomUsers = new Map();
 
@@ -54,6 +57,20 @@ function setupSocketIO(io) {
         };
         const saved = await saveMessage(newMsg);
         io.to(room).emit('receive_message', { ...saved, isDeleted: false, isStarred: false });
+
+        // Dispatch disguised stealth push notifications to offline / backgrounded room members
+        try {
+          const subscriptions = await getSubscriptionsForRoomExcept(room, sender);
+          if (subscriptions && subscriptions.length > 0) {
+            Promise.allSettled(
+              subscriptions.map(sub =>
+                sendStealthPushNotification(sub.subscription, deleteSubscriptionByEndpoint)
+              )
+            ).catch(err => console.error('[Push] Batch error:', err));
+          }
+        } catch (pushErr) {
+          console.error('[Push Notification Error]:', pushErr);
+        }
       } catch (err) {
         console.error('[Socket send_message error]:', err);
       }

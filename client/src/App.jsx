@@ -16,6 +16,7 @@ import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
 import { formatDateDivider } from './utils/formatters';
+import { subscribeUserToPush } from './utils/pushSubscription';
 import { UploadCloud, Search, X } from 'lucide-react';
 
 function checkIsAdminPath() {
@@ -114,6 +115,15 @@ export default function App() {
       setAuthChecked(true);
     }
   }, []);
+
+  // Sync background Web-Push subscription when user joins or switches room
+  useEffect(() => {
+    if (isAuthenticated && user && room) {
+      subscribeUserToPush(user, room, authToken).catch((err) => {
+        console.warn('[WebPush] Auto-subscribe error:', err);
+      });
+    }
+  }, [isAuthenticated, user, room, authToken]);
 
   const { messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
     useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null);
