@@ -39,6 +39,9 @@ export default function App() {
   // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
   const [isUnlocked, setIsUnlocked] = useState(false);
 
+  // Recent Apps / Task Switcher Privacy Screen Shield state
+  const [isPrivacyShieldActive, setIsPrivacyShieldActive] = useState(false);
+
   // Dedicated Admin / Monitor view mode
   const [isAdminView, setIsAdminView] = useState(() => checkIsAdminPath());
 
@@ -71,6 +74,38 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // ── Recent Apps / Task Switcher Privacy Screen Shield Hook ──
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        // App is minimized, user swiped to home, or switched to task-switcher:
+        // Immediately mask screen with K-Drama landing portal for OS snapshot
+        setIsPrivacyShieldActive(true);
+      } else if (document.visibilityState === 'visible') {
+        // User restored the app: seamlessly restore ongoing active session
+        setIsPrivacyShieldActive(false);
+      }
+    };
+
+    const handlePageHide = () => {
+      setIsPrivacyShieldActive(true);
+    };
+
+    const handlePageShow = () => {
+      setIsPrivacyShieldActive(false);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, []);
 
   // Verify existing token on load
@@ -302,16 +337,32 @@ export default function App() {
 
   // ── Regular chat sign in flow ──
   if (!isAuthenticated) {
-    return <AuthModal initialRoom={room} onAuth={handleAuth} />;
+    return (
+      <>
+        {isPrivacyShieldActive && (
+          <div className="fixed inset-0 z-[99999] bg-[#070b12] w-screen h-screen overflow-hidden">
+            <KDramaPortal onUnlockChat={() => setIsPrivacyShieldActive(false)} isShieldMode={true} />
+          </div>
+        )}
+        <AuthModal initialRoom={room} onAuth={handleAuth} />
+      </>
+    );
   }
 
   return (
     <div
-      className="flex h-dvh min-h-dvh w-screen bg-[#0c1317] overflow-hidden select-none"
+      className="flex h-dvh min-h-dvh w-screen bg-[#0c1317] overflow-hidden select-none relative"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {/* Recent Apps / Task Switcher Privacy Screen Shield */}
+      {isPrivacyShieldActive && (
+        <div className="fixed inset-0 z-[99999] bg-[#070b12] w-screen h-screen overflow-hidden">
+          <KDramaPortal onUnlockChat={() => setIsPrivacyShieldActive(false)} isShieldMode={true} />
+        </div>
+      )}
+
       {/* Drag & Drop overlay */}
       {isDragging && (
         <div className="fixed inset-0 z-50 bg-[#00a884]/20 backdrop-blur-xs border-4 border-dashed border-[#00a884] flex flex-col items-center justify-center pointer-events-none p-4 text-center">

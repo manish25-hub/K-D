@@ -46,11 +46,11 @@ export function ChatHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-0.5 sm:gap-1.5 text-[#aebac1]">
+      <div className="flex items-center gap-0.5 sm:gap-1.5 text-[#aebac1] shrink-0 flex-nowrap">
         {canInstall && (
           <button
             onClick={installApp}
-            className="p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors relative group"
+            className="flex-none shrink-0 p-1.5 sm:p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors relative group"
             title="Install App (Add to Home Screen)"
           >
             <Download size={18} />

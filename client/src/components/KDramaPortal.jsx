@@ -3,41 +3,35 @@ import {
   Play, 
   Plus, 
   Check, 
-  Info, 
   Search, 
   Download, 
   X, 
   Film, 
-  Tv, 
   TrendingUp, 
   Star, 
   RotateCcw, 
   Volume2, 
   Maximize2, 
   Sliders, 
-  AlertCircle, 
-  Compass, 
-  Clock, 
-  Sparkles,
-  Loader2
+  AlertCircle
 } from 'lucide-react';
 
 const DRAMA_DATA = [
   {
-    id: 'queen-of-tears',
-    title: 'Queen of Tears',
-    koreanTitle: '눈물의 여왕',
-    year: '2024',
-    episodes: '16 Episodes',
-    rating: '9.9',
-    genre: 'romcom',
-    genreLabel: 'Romance • Comedy • Drama',
-    badge: 'TOP 1 TODAY',
+    id: 'squid-game',
+    title: 'Squid Game',
+    koreanTitle: '오징어 게임',
+    year: '2021-2025',
+    episodes: 'Season 2 Available',
+    rating: '9.8',
+    genre: 'thriller',
+    genreLabel: 'Action • Survival • Thriller',
+    badge: 'TOP 1 GLOBAL',
     quality: '4K ULTRA HD',
-    synopsis: 'The queen of department stores and the prince of supermarkets weather a tumultuous marital crisis until love miraculously begins to bloom again.',
-    cast: 'Kim Soo-hyun, Kim Ji-won, Park Sung-hoon, Kwak Dong-yeon',
-    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
-    backdrop: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80'
+    synopsis: 'Hundreds of cash-strapped players accept a mysterious invitation to compete in deadly children\'s games for a 45.6 billion-won prize.',
+    cast: 'Lee Jung-jae, Park Hae-soo, Wi Ha-joon, HoYeon Jung',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/576/1440521.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/551/1377828.jpg'
   },
   {
     id: 'crash-landing-on-you',
@@ -48,41 +42,12 @@ const DRAMA_DATA = [
     rating: '9.9',
     genre: 'romcom',
     genreLabel: 'Romance • Military • Comedy',
-    badge: 'POPULAR',
-    quality: 'HD',
-    synopsis: 'A paragliding mishap drops a South Korean heiress into North Korea—and into the life of an army officer who decides he will help her hide.',
-    cast: 'Hyun Bin, Son Ye-jin, Seo Ji-hye, Kim Jung-hyun',
-    image: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'vincenzo',
-    title: 'Vincenzo',
-    koreanTitle: '빈센조',
-    year: '2021',
-    episodes: '20 Episodes',
-    rating: '9.8',
-    genre: 'action',
-    genreLabel: 'Action • Crime • Dark Comedy',
-    badge: 'TRENDING',
+    badge: 'ALL-TIME BEST',
     quality: '4K',
-    synopsis: 'During a visit to his motherland, a Korean-Italian mafia lawyer gives an unrivaled conglomerate a taste of its own medicine with a side of justice.',
-    cast: 'Song Joong-ki, Jeon Yeo-been, Ok Taec-yeon, Kim Yeo-jin',
-    image: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'lovely-runner',
-    title: 'Lovely Runner',
-    koreanTitle: '선재 업고 튀어',
-    year: '2024',
-    episodes: '16 Episodes',
-    rating: '9.8',
-    genre: 'fantasy',
-    genreLabel: 'Fantasy • Romance • Time Slip',
-    badge: 'HOT',
-    quality: 'HD',
-    synopsis: 'Heartbroken by the sudden demise of her beloved top star, a devoted fan travels back in time 15 years to high school to alter his tragic fate.',
-    cast: 'Byeon Woo-seok, Kim Hye-yoon, Song Geon-hee, Lee Seung-hyub',
-    image: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80'
+    synopsis: 'A paragliding mishap drops a South Korean heiress into North Korea—and into the life of an army officer who decides to help her hide.',
+    cast: 'Hyun Bin, Son Ye-jin, Seo Ji-hye, Kim Jung-hyun',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/235/588087.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/219/548119.jpg'
   },
   {
     id: 'the-glory',
@@ -90,14 +55,15 @@ const DRAMA_DATA = [
     koreanTitle: '더 글로리',
     year: '2023',
     episodes: '16 Episodes',
-    rating: '9.7',
+    rating: '9.8',
     genre: 'thriller',
     genreLabel: 'Psychological Thriller • Revenge',
     badge: 'MUST WATCH',
     quality: '4K ULTRA HD',
-    synopsis: 'A young woman, bullied to the point of dropping out of high school, plans the best way to get revenge on her tormentors years later.',
+    synopsis: 'Years after surviving horrific high school abuse, a woman methodically executes an elaborate revenge scheme against her tormentors.',
     cast: 'Song Hye-kyo, Lee Do-hyun, Lim Ji-yeon, Jung Sung-il',
-    image: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&w=800&q=80'
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/433/1084564.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/438/1095443.jpg'
   },
   {
     id: 'goblin',
@@ -108,11 +74,60 @@ const DRAMA_DATA = [
     rating: '9.9',
     genre: 'fantasy',
     genreLabel: 'Fantasy • Romance • Supernatural',
-    badge: 'ALL-TIME BEST',
+    badge: 'LEGENDARY',
     quality: 'HD',
-    synopsis: 'An immortal goblin needs a human bride to end his cursed life. His life gets complicated when he lives with a grim reaper who has amnesia.',
+    synopsis: 'An immortal 939-year-old goblin searches for his human bride to break his immortality curse, living with an amnesiac grim reaper.',
     cast: 'Gong Yoo, Kim Go-eun, Lee Dong-wook, Yoo In-na',
-    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80'
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/532/1330901.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/532/1330901.jpg'
+  },
+  {
+    id: 'queen-of-tears',
+    title: 'Queen of Tears',
+    koreanTitle: '눈물의 여왕',
+    year: '2024',
+    episodes: '16 Episodes',
+    rating: '9.9',
+    genre: 'romcom',
+    genreLabel: 'Romance • Comedy • Drama',
+    badge: 'RECORD BREAKER',
+    quality: '4K',
+    synopsis: 'The queen of department stores and the prince of supermarkets weather a marital crisis until love miraculously begins to bloom again.',
+    cast: 'Kim Soo-hyun, Kim Ji-won, Park Sung-hoon, Kwak Dong-yeon',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/507/1269260.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/507/1269260.jpg'
+  },
+  {
+    id: 'vincenzo',
+    title: 'Vincenzo',
+    koreanTitle: '빈센조',
+    year: '2021',
+    episodes: '20 Episodes',
+    rating: '9.7',
+    genre: 'action',
+    genreLabel: 'Action • Crime • Dark Comedy',
+    badge: 'TRENDING',
+    quality: '4K',
+    synopsis: 'During a visit to his homeland, a Korean-Italian mafia lawyer gives an unrivaled conglomerate a taste of its own medicine with vigilante justice.',
+    cast: 'Song Joong-ki, Jeon Yeo-been, Ok Taec-yeon, Kim Yeo-jin',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/481/1202670.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/324/810288.jpg'
+  },
+  {
+    id: 'all-of-us-are-dead',
+    title: 'All of Us Are Dead',
+    koreanTitle: '지금 우리 학교는',
+    year: '2022',
+    episodes: '12 Episodes',
+    rating: '9.5',
+    genre: 'thriller',
+    genreLabel: 'Horror • Survival • Action',
+    badge: 'SEASON 2 SOON',
+    quality: '4K',
+    synopsis: 'A high school becomes ground zero for a zombie virus outbreak. Trapped students must fight their way out or become infected.',
+    cast: 'Park Ji-hu, Yoon Chan-young, Cho Yi-hyun, Lomon',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/394/985544.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/394/985544.jpg'
   },
   {
     id: 'business-proposal',
@@ -125,54 +140,10 @@ const DRAMA_DATA = [
     genreLabel: 'Romantic Comedy • Workplace',
     badge: 'TOP 10',
     quality: 'HD',
-    synopsis: 'In disguise as her wealthy best friend, an ordinary food researcher attends a blind date to scare away the suitor—only to discover he is her CEO.',
+    synopsis: 'In disguise as her wealthy friend on a blind date, an ordinary food researcher discovers her date is actually the CEO of her company.',
     cast: 'Ahn Hyo-seop, Kim Se-jeong, Kim Min-gue, Seol In-ah',
-    image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'all-of-us-are-dead',
-    title: 'All of Us Are Dead',
-    koreanTitle: '지금 우리 학교는',
-    year: '2022',
-    episodes: '12 Episodes',
-    rating: '9.4',
-    genre: 'thriller',
-    genreLabel: 'Horror • Survival • Action',
-    badge: 'SEASON 2 SOON',
-    quality: '4K',
-    synopsis: 'A high school becomes ground zero for a zombie virus outbreak. Trapped students must fight their way out or turn into one of the rabid infected.',
-    cast: 'Park Ji-hu, Yoon Chan-young, Cho Yi-hyun, Lomon',
-    image: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'alchemy-of-souls',
-    title: 'Alchemy of Souls',
-    koreanTitle: '환혼',
-    year: '2022',
-    episodes: '30 Episodes',
-    rating: '9.7',
-    genre: 'fantasy',
-    genreLabel: 'Fantasy • Sageuk • Martial Arts',
-    badge: 'EPIC SAGA',
-    quality: '4K',
-    synopsis: 'A powerful sorceress trapped in a blind woman’s body encounters a man from a prestigious family who begs for her assistance in unlocking his destiny.',
-    cast: 'Lee Jae-wook, Jung So-min, Go Youn-jung, Hwang Min-hyun',
-    image: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80'
-  },
-  {
-    id: 'twenty-five-twenty-one',
-    title: 'Twenty-Five Twenty-One',
-    koreanTitle: '스물다섯 스물하나',
-    year: '2022',
-    episodes: '16 Episodes',
-    rating: '9.7',
-    genre: 'melodrama',
-    genreLabel: 'Coming-of-Age • Romance • Drama',
-    badge: 'ACCLAIMED',
-    quality: 'HD',
-    synopsis: 'In a time when dreams seem out of reach, an ambitious teen fencer chases after big dreams and encounters a hardworking young man rebuilding his life.',
-    cast: 'Kim Tae-ri, Nam Joo-hyuk, Bona, Choi Hyun-wook',
-    image: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=800&q=80'
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/394/986401.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/394/986401.jpg'
   },
   {
     id: 'descendants-of-the-sun',
@@ -185,24 +156,122 @@ const DRAMA_DATA = [
     genreLabel: 'Action • Romance • Medical',
     badge: 'CLASSIC',
     quality: 'HD',
-    synopsis: 'A soldier belonging to the Special Forces falls in love with a beautiful surgeon. However, their philosophical differences soon strain their bond.',
+    synopsis: 'A soldier belonging to the Special Forces falls in love with a beautiful surgeon stationed in a fictional war-torn country.',
     cast: 'Song Joong-ki, Song Hye-kyo, Jin Goo, Kim Ji-won',
-    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80'
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/46/115575.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/46/115575.jpg'
+  },
+  {
+    id: 'extraordinary-attorney-woo',
+    title: 'Extraordinary Attorney Woo',
+    koreanTitle: '이상한 변호사 우영우',
+    year: '2022',
+    episodes: '16 Episodes',
+    rating: '9.8',
+    genre: 'melodrama',
+    genreLabel: 'Legal • Drama • Slice of Life',
+    badge: 'TOP RATED',
+    quality: 'HD',
+    synopsis: 'A brilliant young lawyer with autism spectrum disorder navigates complex courtroom challenges and human connection at a premier law firm.',
+    cast: 'Park Eun-bin, Kang Tae-oh, Kang Ki-young, Jeon Bae-soo',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/414/1035908.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/414/1035908.jpg'
+  },
+  {
+    id: 'itaewon-class',
+    title: 'Itaewon Class',
+    koreanTitle: '이태원 클라쓰',
+    year: '2020',
+    episodes: '16 Episodes',
+    rating: '9.7',
+    genre: 'action',
+    genreLabel: 'Drama • Revenge • Entrepreneurship',
+    badge: 'POPULAR',
+    quality: '4K',
+    synopsis: 'An ex-con and his loyal misfit friends strive to turn their ambitious pub in bustling Itaewon into the top food conglomerate in Korea.',
+    cast: 'Park Seo-joon, Kim Da-mi, Yoo Jae-myung, Kwon Nara',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/236/591651.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/236/591651.jpg'
+  },
+  {
+    id: 'sweet-home',
+    title: 'Sweet Home',
+    koreanTitle: '스위트홈',
+    year: '2020-2024',
+    episodes: '3 Seasons',
+    rating: '9.4',
+    genre: 'thriller',
+    genreLabel: 'Action • Horror • Supernatural',
+    badge: 'VFX SPECTACLE',
+    quality: '4K',
+    synopsis: 'As humans transform into monstrous beings reflecting their deepest desires, residents of an apartment complex fight desperately for survival.',
+    cast: 'Song Kang, Lee Jin-wook, Lee Si-young, Lee Do-hyun',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/285/712969.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/285/712969.jpg'
+  },
+  {
+    id: 'lovely-runner',
+    title: 'Lovely Runner',
+    koreanTitle: '선재 업고 튀어',
+    year: '2024',
+    episodes: '16 Episodes',
+    rating: '9.8',
+    genre: 'fantasy',
+    genreLabel: 'Fantasy • Romance • Time Slip',
+    badge: 'HOT',
+    quality: 'HD',
+    synopsis: 'Devastated by the untimely death of her idol Ryu Sun-jae, a passionate fan travels back 15 years in time to save him from his tragic fate.',
+    cast: 'Byeon Woo-seok, Kim Hye-yoon, Song Geon-hee, Lee Seung-hyub',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/510/1276542.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/510/1276542.jpg'
+  },
+  {
+    id: 'alchemy-of-souls',
+    title: 'Alchemy of Souls',
+    koreanTitle: '환혼',
+    year: '2022',
+    episodes: '30 Episodes',
+    rating: '9.7',
+    genre: 'fantasy',
+    genreLabel: 'Fantasy • Sageuk • Martial Arts',
+    badge: 'EPIC SAGA',
+    quality: '4K',
+    synopsis: 'In a fictional country, an elite assassin\'s soul is accidentally trapped inside a blind woman\'s body as noble mages navigate twisted destinies.',
+    cast: 'Lee Jae-wook, Jung So-min, Go Youn-jung, Hwang Min-hyun',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/609/1523773.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/609/1523773.jpg'
+  },
+  {
+    id: 'twenty-five-twenty-one',
+    title: 'Twenty-Five Twenty-One',
+    koreanTitle: '스물다섯 스물하나',
+    year: '2022',
+    episodes: '16 Episodes',
+    rating: '9.7',
+    genre: 'melodrama',
+    genreLabel: 'Coming-of-Age • Romance • Youth',
+    badge: 'ACCLAIMED',
+    quality: 'HD',
+    synopsis: 'In an era of economic crisis, an ambitious teen fencer and a resilient young man pursue dreams and love amidst life\'s unexpected challenges.',
+    cast: 'Kim Tae-ri, Nam Joo-hyuk, Bona, Choi Hyun-wook',
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/390/977086.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/390/977086.jpg'
   },
   {
     id: 'hospital-playlist',
     title: 'Hospital Playlist',
     koreanTitle: '슬기로운 의사생활',
-    year: '2020',
+    year: '2020-2021',
     episodes: '24 Episodes',
     rating: '9.8',
     genre: 'melodrama',
-    genreLabel: 'Slice of Life • Comedy • Medical',
+    genreLabel: 'Slice of Life • Medical • Friendship',
     badge: 'COMFORT WATCH',
     quality: 'HD',
-    synopsis: 'Stories of people going through their days seemingly ordinary, but nevertheless special, at the hospital where birth, death, and everything coexist.',
+    synopsis: 'Five doctors who have been best friends since medical school in 1999 share a heartwarming bond of medicine, surgery, and band music.',
     cast: 'Jo Jung-suk, Yoo Yeon-seok, Jung Kyung-ho, Kim Dae-myung, Jeon Mi-do',
-    image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=800&q=80'
+    image: 'https://static.tvmaze.com/uploads/images/original_untouched/323/807792.jpg',
+    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/323/807792.jpg'
   }
 ];
 
@@ -215,7 +284,7 @@ const GENRES = [
   { id: 'melodrama', label: 'Melodrama' }
 ];
 
-export function KDramaPortal({ onUnlockChat }) {
+export function KDramaPortal({ onUnlockChat, isShieldMode = false }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('all');
   const [activeModalDrama, setActiveModalDrama] = useState(null);
@@ -229,7 +298,9 @@ export function KDramaPortal({ onUnlockChat }) {
 
   // Check PWA installation readiness and standalone mode
   useEffect(() => {
-    // Check if already in standalone mobile display mode
+    // If in shield mode or standalone display mode, hide install button
+    if (isShieldMode) return;
+
     const isStandaloneMode = 
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
@@ -257,11 +328,11 @@ export function KDramaPortal({ onUnlockChat }) {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, []);
+  }, [isShieldMode]);
 
   const handleInstallClick = async () => {
     if (!deferredPrompt) {
-      alert("To install this app on your device:\n• On Android Chrome: Tap the three dots (⋮) and choose 'Install app' or 'Add to Home screen'.\n• On iOS Safari: Tap the Share button (⎋) and choose 'Add to Home Screen'.");
+      alert("To install this app on your device:\n• On Android Chrome: Tap the menu (⋮) and choose 'Install app' or 'Add to Home screen'.\n• On iOS Safari: Tap Share (⎋) and choose 'Add to Home Screen'.");
       return;
     }
     try {
@@ -331,7 +402,6 @@ export function KDramaPortal({ onUnlockChat }) {
 
       // Check for exact secret passphrase trapdoor
       if (query.toLowerCase() === 'unlock-kd-chat') {
-        // Intercept and unlock chat screen
         onUnlockChat();
         return;
       }
@@ -377,25 +447,25 @@ export function KDramaPortal({ onUnlockChat }) {
     return matchesGenre && matchesQuery;
   });
 
-  const featuredDrama = DRAMA_DATA[0];
+  const featuredDrama = DRAMA_DATA[0]; // Squid Game
 
   return (
     <div className="h-screen w-screen bg-[#070b12] text-slate-100 flex flex-col overflow-y-auto overflow-x-hidden select-none font-sans">
       
       {/* ── TOP STREAMING NAVIGATION BAR ── */}
-      <header className="sticky top-0 z-40 bg-[#070b12]/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3 shadow-2xl">
+      <header className="sticky top-0 z-40 bg-[#070b12]/95 backdrop-blur-md border-b border-slate-800/80 px-2.5 sm:px-6 md:px-8 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 shadow-2xl flex-nowrap w-full">
         
         {/* Brand & Left Navigation */}
-        <div className="flex items-center gap-6 sm:gap-8">
-          <div className="flex items-center gap-2 cursor-pointer group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 via-purple-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-rose-600/30 group-hover:scale-105 transition-transform">
-              <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+        <div className="flex items-center gap-2 sm:gap-6 shrink-0 flex-nowrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-rose-600 via-purple-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-rose-600/30 group-hover:scale-105 transition-transform shrink-0">
+              <Play className="w-4 h-4 sm:w-5 sm:h-5 text-white fill-white ml-0.5" />
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="font-extrabold text-lg sm:text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-pink-400 to-purple-400">
+              <span className="font-extrabold text-base sm:text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-pink-400 to-purple-400 whitespace-nowrap">
                 KD<span className="text-white">DRAMA</span>
               </span>
-              <span className="text-[9px] uppercase tracking-widest text-slate-400 font-semibold">
+              <span className="hidden sm:block text-[9px] uppercase tracking-widest text-slate-400 font-semibold whitespace-nowrap">
                 Asian Stream HD
               </span>
             </div>
@@ -417,28 +487,28 @@ export function KDramaPortal({ onUnlockChat }) {
           </nav>
         </div>
 
-        {/* Right Section: Search & PWA Download Button */}
-        <div className="flex items-center gap-2.5 sm:gap-4 flex-1 max-w-md justify-end">
+        {/* Right Section: Search & PWA Download Button (Responsive single-line flex) */}
+        <div className="flex items-center gap-1.5 sm:gap-3 flex-1 max-w-[280px] sm:max-w-md justify-end flex-nowrap shrink-0">
           
           {/* Secret Search Bar Container */}
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-xs sm:max-w-sm">
-            <div className="relative flex items-center">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0 max-w-[200px] sm:max-w-sm">
+            <div className="relative flex items-center w-full">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder="Search dramas, actors..."
-                className="w-full bg-slate-900/90 border border-slate-700/80 rounded-full pl-9 pr-8 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all shadow-inner"
+                placeholder="Search..."
+                className="w-full bg-slate-900/90 border border-slate-700/80 rounded-full pl-7 sm:pl-9 pr-7 sm:pr-8 py-1 sm:py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all shadow-inner"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 absolute left-2 sm:left-3 pointer-events-none" />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 p-0.5 text-slate-400 hover:text-white"
+                  className="absolute right-2 p-0.5 text-slate-400 hover:text-white"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </button>
               )}
             </div>
@@ -447,20 +517,18 @@ export function KDramaPortal({ onUnlockChat }) {
           {/* Clean In-App Download / Add To Home Screen Button */}
           {showInstallBtn && (
             <button
+              type="button"
               onClick={handleInstallClick}
               title="Add KD-Drama to Home Screen"
-              className="group relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800/90 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500/60 text-slate-300 hover:text-emerald-400 transition-all shadow-md shrink-0 active:scale-95"
+              className="flex-none shrink-0 flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800/90 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500/60 text-slate-300 hover:text-emerald-400 transition-all shadow-md active:scale-95"
             >
               <Download className="w-4 h-4 transition-transform group-hover:translate-y-0.5" />
               <span className="sr-only">Install KD-Drama App</span>
-              <span className="absolute -bottom-8 right-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 border border-slate-700 text-[10px] text-slate-200 px-2 py-0.5 rounded shadow-lg whitespace-nowrap z-50">
-                Install App
-              </span>
             </button>
           )}
 
           {/* User Profile Emblem */}
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-700 to-rose-600 flex items-center justify-center font-bold text-xs text-white shadow-md border border-purple-400/30 shrink-0">
+          <div className="flex-none shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-purple-700 to-rose-600 flex items-center justify-center font-bold text-[10px] sm:text-xs text-white shadow-md border border-purple-400/30">
             KD
           </div>
         </div>
@@ -580,7 +648,7 @@ export function KDramaPortal({ onUnlockChat }) {
               <span>Trending Korean Dramas</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Top rated releases streamed in high definition with English and multi-subs
+              Official HD releases streamed in high fidelity with English & multi-language subtitles
             </p>
           </div>
           <span className="text-xs text-slate-400 font-medium">
@@ -597,7 +665,6 @@ export function KDramaPortal({ onUnlockChat }) {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 sm:gap-5">
             {filteredDramas.map((drama) => {
-              const isSaved = myList.includes(drama.id);
               return (
                 <div
                   key={drama.id}
@@ -610,11 +677,11 @@ export function KDramaPortal({ onUnlockChat }) {
                       src={drama.image}
                       alt={drama.title}
                       loading="lazy"
-                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 filter brightness-90 group-hover:brightness-100"
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 filter brightness-95 group-hover:brightness-100"
                     />
 
                     {/* Gradient Overlay & Hover Play Icon */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-70 group-hover:opacity-85 transition-opacity" />
                     
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <div className="w-11 h-11 rounded-full bg-rose-600/90 text-white flex items-center justify-center shadow-lg shadow-rose-600/50 transform scale-75 group-hover:scale-100 transition-transform">
@@ -624,13 +691,13 @@ export function KDramaPortal({ onUnlockChat }) {
 
                     {/* Top Quality Badge */}
                     <div className="absolute top-2 left-2 flex items-center gap-1">
-                      <span className="px-1.5 py-0.5 bg-black/70 backdrop-blur-xs text-[10px] font-bold text-rose-400 rounded border border-rose-500/30">
+                      <span className="px-1.5 py-0.5 bg-black/75 backdrop-blur-xs text-[9px] sm:text-[10px] font-bold text-rose-400 rounded border border-rose-500/30">
                         {drama.quality}
                       </span>
                     </div>
 
                     {/* Rating Badge */}
-                    <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 py-0.5 bg-black/70 backdrop-blur-xs text-[10px] font-bold text-amber-300 rounded">
+                    <div className="absolute top-2 right-2 flex items-center gap-1 px-1.5 py-0.5 bg-black/75 backdrop-blur-xs text-[9px] sm:text-[10px] font-bold text-amber-300 rounded">
                       <Star className="w-3 h-3 fill-amber-300 text-amber-300" />
                       <span>{drama.rating}</span>
                     </div>
@@ -638,7 +705,7 @@ export function KDramaPortal({ onUnlockChat }) {
                     {/* Bottom Metadata inside Poster */}
                     <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px] text-slate-300 font-medium">
                       <span>{drama.year}</span>
-                      <span>{drama.episodes}</span>
+                      <span className="truncate ml-1">{drama.episodes}</span>
                     </div>
                   </div>
 
@@ -683,7 +750,7 @@ export function KDramaPortal({ onUnlockChat }) {
             <div className="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-                <span className="text-xs sm:text-sm font-bold text-white">
+                <span className="text-xs sm:text-sm font-bold text-white truncate max-w-[240px] sm:max-w-none">
                   {activeModalDrama.title} - Episode 1 (1080p HD)
                 </span>
               </div>
@@ -702,7 +769,7 @@ export function KDramaPortal({ onUnlockChat }) {
               <img
                 src={activeModalDrama.image}
                 alt=""
-                className="absolute inset-0 w-full h-full object-cover filter blur-2xl opacity-20"
+                className="absolute inset-0 w-full h-full object-cover filter blur-2xl opacity-25"
               />
 
               {/* Central Buffering State Display */}
