@@ -1,6 +1,7 @@
 import React from 'react';
-import { Search, Folder, LogOut, ArrowLeft } from 'lucide-react';
+import { Search, Folder, LogOut, ArrowLeft, Download, EyeOff } from 'lucide-react';
 import { getAvatarColor, getInitials } from '../utils/formatters';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function ChatHeader({
   friendName,
@@ -11,8 +12,10 @@ export function ChatHeader({
   onToggleMediaDrawer,
   onToggleSearch,
   onLogout,
+  onLock,
   onBack
 }) {
+  const { canInstall, installApp } = usePWAInstall();
   return (
     <div className="h-16 bg-[#202c33] px-3 sm:px-4 flex items-center justify-between border-b border-[#2a3942] z-20 shrink-0">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -44,12 +47,26 @@ export function ChatHeader({
       </div>
 
       <div className="flex items-center gap-0.5 sm:gap-1.5 text-[#aebac1]">
+        {canInstall && (
+          <button
+            onClick={installApp}
+            className="p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors relative group"
+            title="Install App (Add to Home Screen)"
+          >
+            <Download size={18} />
+          </button>
+        )}
         <button onClick={onToggleSearch} className="p-2 hover:bg-[#111b21]/60 hover:text-[#e9edef] rounded-full transition-colors" title="Search in chat">
           <Search size={18} />
         </button>
         <button onClick={onToggleMediaDrawer} className="p-2 hover:bg-[#111b21]/60 hover:text-[#e9edef] rounded-full transition-colors" title="Shared Media">
           <Folder size={18} />
         </button>
+        {onLock && (
+          <button onClick={onLock} className="p-2 hover:bg-[#111b21]/60 hover:text-rose-400 rounded-full transition-colors" title="Disguise as K-Drama Portal">
+            <EyeOff size={18} />
+          </button>
+        )}
         <button onClick={onLogout} className="p-2 hover:bg-red-500/20 hover:text-red-400 rounded-full transition-colors" title="Log Out">
           <LogOut size={18} />
         </button>

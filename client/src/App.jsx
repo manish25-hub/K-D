@@ -14,6 +14,7 @@ import { StarredBar } from './components/StarredBar';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
+import { KDramaPortal } from './components/KDramaPortal';
 import { formatDateDivider } from './utils/formatters';
 import { UploadCloud, Search, X } from 'lucide-react';
 
@@ -34,6 +35,9 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+
+  // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
+  const [isUnlocked, setIsUnlocked] = useState(false);
 
   // Dedicated Admin / Monitor view mode
   const [isAdminView, setIsAdminView] = useState(() => checkIsAdminPath());
@@ -156,6 +160,7 @@ export default function App() {
     setIsAdmin(false);
     setIsAuthenticated(false);
     setIsAdminView(false);
+    setIsUnlocked(false);
     setMobileView('chat');
     setReplyToMessage(null);
   };
@@ -249,6 +254,11 @@ export default function App() {
 
   let lastDividerDate = '';
 
+  // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
+  if (!isAdminView && !isUnlocked) {
+    return <KDramaPortal onUnlockChat={() => setIsUnlocked(true)} />;
+  }
+
   if (!authChecked) {
     return (
       <div className="h-dvh min-h-dvh w-screen bg-[#0c1317] flex items-center justify-center">
@@ -338,6 +348,7 @@ export default function App() {
           onToggleMediaDrawer={() => setShowMediaDrawer((p) => !p)}
           onToggleSearch={() => setShowSearch((p) => !p)}
           onLogout={handleLogout}
+          onLock={() => setIsUnlocked(false)}
           onBack={() => setMobileView('sidebar')}
         />
 
