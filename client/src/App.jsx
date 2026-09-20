@@ -15,9 +15,9 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
-import { formatDateDivider } from './utils/formatters';
+import { formatDateDivider, isSameCalendarDay } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
-import { UploadCloud, Search, X } from 'lucide-react';
+import { UploadCloud, Search, X, ChevronDown } from 'lucide-react';
 
 function checkIsAdminPath() {
   const path = window.location.pathname;
@@ -67,6 +67,9 @@ export default function App() {
   const [replyToMessage, setReplyToMessage] = useState(null);
 
   const messagesEndRef = useRef(null);
+  const chatContainerRef = useRef(null);
+  const isNearBottomRef = useRef(true);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   // Browser back/forward button navigation sync
   useEffect(() => {
@@ -143,10 +146,45 @@ export default function App() {
     }
   }, [room, isAdminView]);
 
-  // Scroll to bottom on new messages
+  // Smart programmatic scroll to bottom
+  const scrollToBottom = useCallback((behavior = 'smooth') => {
+    const el = chatContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior });
+    }
+  }, []);
+
+  // Viewport scroll listener: detect if scrolled up past 300px from bottom
+  const handleScroll = useCallback(() => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 300);
+    isNearBottomRef.current = distanceFromBottom <= 150;
+  }, []);
+
+  // Automatically snap to bottom on new messages if already anchored or sent by current user
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const lastMsg = messages[messages.length - 1];
+    const isSentByMe = lastMsg && lastMsg.sender === user;
+
+    if (isNearBottomRef.current || isSentByMe) {
+      requestAnimationFrame(() => {
+        scrollToBottom(isSentByMe ? 'smooth' : 'auto');
+      });
+    }
+  }, [messages, user, scrollToBottom]);
+
+  // Reset scroll state and anchor bottom when switching rooms
+  useEffect(() => {
+    isNearBottomRef.current = true;
+    setShowScrollBottom(false);
+    requestAnimationFrame(() => {
+      scrollToBottom('auto');
+    });
+  }, [room, scrollToBottom]);
 
   // ── Auth handlers ──
   const handleAuth = ({ user: authUser, token, room: selectedRoom }) => {
@@ -307,8 +345,6 @@ export default function App() {
           (m.fileName && m.fileName.toLowerCase().includes(searchQuery.toLowerCase()))
       )
     : messages;
-
-  let lastDividerDate = '';
 
   // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
   if (!isAdminView && !isUnlocked) {
@@ -492,7 +528,9 @@ export default function App() {
 
         {/* Message Feed */}
         <div
-          className="flex-1 overflow-y-auto px-2.5 sm:px-8 md:px-12 py-3 sm:py-4 wa-chat-bg"
+          ref={chatContainerRef}
+          onScroll={handleScroll}
+          className="flex-1 overflow-y-auto px-2.5 sm:px-8 md:px-12 py-3 sm:py-4 wa-chat-bg relative"
           onClick={() => {
             setContextMenu(null);
             if (!showStarredBar && starredMessages.length > 0) setShowStarredBar(true);
@@ -508,17 +546,16 @@ export default function App() {
               </div>
             </div>
           ) : (
-            filteredMessages.map((msg) => {
-              const divider = formatDateDivider(msg.timestamp);
-              const showDivider = divider !== lastDividerDate;
-              if (showDivider) lastDividerDate = divider;
+            filteredMessages.map((msg, index) => {
+              const prevMsg = index > 0 ? filteredMessages[index - 1] : null;
+              const isDifferentDay = !prevMsg || !isSameCalendarDay(msg.timestamp, prevMsg.timestamp);
 
               return (
                 <React.Fragment key={msg.id}>
-                  {showDivider && (
-                    <div className="flex justify-center my-2.5 sm:my-3">
-                      <span className="bg-[#182229] border border-[#222e35] text-[10px] sm:text-[11px] font-medium text-[#8696a0] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg uppercase tracking-wider shadow-xs">
-                        {divider}
+                  {isDifferentDay && (
+                    <div className="sticky top-2 z-10 flex justify-center my-2.5 sm:my-3 pointer-events-none">
+                      <span className="bg-[#182229]/95 backdrop-blur-xs border border-[#222e35] text-[10.5px] sm:text-[11.5px] font-medium text-[#8696a0] px-3.5 py-1 rounded-lg uppercase tracking-wider shadow-md">
+                        {formatDateDivider(msg.timestamp)}
                       </span>
                     </div>
                   )}
@@ -535,6 +572,18 @@ export default function App() {
           )}
           <div ref={messagesEndRef} />
         </div>
+
+        {/* Floating "Scroll to Bottom" Navigator Button */}
+        {showScrollBottom && (
+          <button
+            onClick={() => scrollToBottom('smooth')}
+            aria-label="Scroll to bottom"
+            title="Scroll to bottom"
+            className="absolute right-5 sm:right-8 bottom-20 z-20 w-10 h-10 rounded-full bg-[#202c33] hover:bg-[#2a3942] border border-[#313d45] text-[#8696a0] hover:text-[#e9edef] shadow-2xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 animate-in fade-in zoom-in-95 cursor-pointer"
+          >
+            <ChevronDown size={22} className="stroke-[2.5]" />
+          </button>
+        )}
 
         {/* Input Bar */}
         <ChatInput
