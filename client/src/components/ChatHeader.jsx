@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Folder, LogOut, ArrowLeft, Download, EyeOff } from 'lucide-react';
+import { Search, Folder, LogOut, ArrowLeft, Download, EyeOff, ShieldCheck, Lock } from 'lucide-react';
 import { getAvatarColor, getInitials } from '../utils/formatters';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -13,7 +13,10 @@ export function ChatHeader({
   onToggleSearch,
   onLogout,
   onLock,
-  onBack
+  onBack,
+  onOpenKeyModal,
+  hasKey,
+  keyFingerprint
 }) {
   const { canInstall, installApp } = usePWAInstall();
   return (
@@ -56,6 +59,17 @@ export function ChatHeader({
             <Download size={18} />
           </button>
         )}
+        <button
+          onClick={onOpenKeyModal}
+          className={`p-2 rounded-full transition-colors flex items-center gap-1 ${
+            hasKey
+              ? 'text-[#00a884] hover:bg-[#00a884]/15 hover:text-emerald-300'
+              : 'text-amber-400 hover:bg-amber-400/15 animate-pulse'
+          }`}
+          title={hasKey ? `E2EE Active (AES-256 / ${keyFingerprint || 'active'}) - Click to manage key` : 'E2EE Key Required - Click to unlock room'}
+        >
+          {hasKey ? <ShieldCheck size={18} /> : <Lock size={18} />}
+        </button>
         <button onClick={onToggleSearch} className="p-2 hover:bg-[#111b21]/60 hover:text-[#e9edef] rounded-full transition-colors" title="Search in chat">
           <Search size={18} />
         </button>

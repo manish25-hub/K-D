@@ -15,8 +15,10 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
+import { RoomKeyModal } from './components/RoomKeyModal';
 import { formatDateDivider } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
+import { encryptMessage, clearDecryptionCache } from './utils/crypto';
 import { UploadCloud, Search, X } from 'lucide-react';
 
 function checkIsAdminPath() {
@@ -36,6 +38,11 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+
+  // End-to-End Encryption (E2EE) state: held strictly in temporary React memory
+  const [roomCryptoKey, setRoomCryptoKey] = useState(null);
+  const [keyFingerprint, setKeyFingerprint] = useState('');
+  const [showRoomKeyModal, setShowRoomKeyModal] = useState(false);
 
   // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -159,6 +166,10 @@ export default function App() {
     localStorage.setItem('kd_room', selectedRoom);
     setIsAuthenticated(true);
     setMobileView('chat');
+    setRoomCryptoKey(null);
+    setKeyFingerprint('');
+    clearDecryptionCache();
+    setShowRoomKeyModal(true);
   };
 
   const handleAdminDirectLogin = ({ user: authUser, token }) => {
@@ -188,15 +199,38 @@ export default function App() {
     setIsUnlocked(false);
     setMobileView('chat');
     setReplyToMessage(null);
+    setRoomCryptoKey(null);
+    setKeyFingerprint('');
+    clearDecryptionCache();
+    setShowRoomKeyModal(false);
   };
 
   const handleChangeRoom = (newRoom) => {
-    setRoom(newRoom);
-    localStorage.setItem('kd_room', newRoom);
+    if (newRoom !== room) {
+      setRoom(newRoom);
+      localStorage.setItem('kd_room', newRoom);
+      setRoomCryptoKey(null);
+      setKeyFingerprint('');
+      clearDecryptionCache();
+      setShowRoomKeyModal(true);
+    }
     setMobileView('chat');
     setIsAdminView(false);
     setReplyToMessage(null);
   };
+
+  const handleSetRoomKey = ({ cryptoKey, fingerprint }) => {
+    setRoomCryptoKey(cryptoKey);
+    setKeyFingerprint(fingerprint);
+    setShowRoomKeyModal(false);
+  };
+
+  // Auto-prompt key modal when in authenticated chat without active room key
+  useEffect(() => {
+    if (isAuthenticated && isUnlocked && !isAdminView && !roomCryptoKey) {
+      setShowRoomKeyModal(true);
+    }
+  }, [isAuthenticated, isUnlocked, isAdminView, roomCryptoKey, room]);
 
   const openAdminView = () => {
     setIsAdminView(true);
@@ -208,8 +242,46 @@ export default function App() {
     window.history.pushState({}, '', room ? `/?room=${encodeURIComponent(room)}` : '/');
   };
 
+  // ── Encrypt-Before-Send Message Handler ──
+  const handleEncryptedSendMessage = async (msgData) => {
+    if (!roomCryptoKey) {
+      setShowRoomKeyModal(true);
+      return;
+    }
+
+    try {
+      const messageId = window.crypto?.randomUUID ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).substring(2, 9));
+      const plainText = msgData.text || '';
+      const { ciphertext, iv } = await encryptMessage(plainText, roomCryptoKey);
+
+      sendMessage({
+        id: messageId,
+        text: ciphertext,
+        iv,
+        type: msgData.type || 'text',
+        replyTo: msgData.replyTo ? {
+          id: msgData.replyTo.id,
+          sender: msgData.replyTo.sender,
+          text: msgData.replyTo.text,
+          iv: msgData.replyTo.iv,
+          type: msgData.replyTo.type,
+          fileName: msgData.replyTo.fileName
+        } : null
+      });
+      setReplyToMessage(null);
+    } catch (err) {
+      console.error('[E2EE] Encryption failed before send:', err);
+      alert('Failed to encrypt message with the room key. Please check your key.');
+    }
+  };
+
   // ── File upload ──
   const handleUploadAndSend = async (file, caption = '') => {
+    if (!roomCryptoKey) {
+      setShowRoomKeyModal(true);
+      return;
+    }
+
     try {
       setIsUploading(true);
       const formData = new FormData();
@@ -217,7 +289,26 @@ export default function App() {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
       if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
-      sendMessage({ text: caption, type: data.fileType, fileUrl: data.fileUrl, fileName: data.fileName, fileSize: data.fileSize });
+
+      const messageId = window.crypto?.randomUUID ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).substring(2, 9));
+      let encryptedCaption = '';
+      let captionIv = '';
+
+      if (caption) {
+        const enc = await encryptMessage(caption, roomCryptoKey);
+        encryptedCaption = enc.ciphertext;
+        captionIv = enc.iv;
+      }
+
+      sendMessage({
+        id: messageId,
+        text: encryptedCaption,
+        iv: captionIv,
+        type: data.fileType,
+        fileUrl: data.fileUrl,
+        fileName: data.fileName,
+        fileSize: data.fileSize
+      });
       setPendingFile(null);
     } catch (err) {
       alert('Failed to upload file.');
@@ -412,6 +503,8 @@ export default function App() {
           isFriendOnline={isFriendOnline}
           onLogout={handleLogout}
           onSelectChat={() => setMobileView('chat')}
+          cryptoKey={roomCryptoKey}
+          keyFingerprint={keyFingerprint}
         />
       </div>
 
@@ -428,6 +521,9 @@ export default function App() {
           onLogout={handleLogout}
           onLock={() => setIsUnlocked(false)}
           onBack={() => setMobileView('sidebar')}
+          onOpenKeyModal={() => setShowRoomKeyModal(true)}
+          hasKey={Boolean(roomCryptoKey)}
+          keyFingerprint={keyFingerprint}
         />
 
         {/* Message search bar */}
@@ -497,6 +593,8 @@ export default function App() {
                     onMediaClick={setLightboxMedia}
                     onContextMenu={handleContextMenu}
                     onReply={setReplyToMessage}
+                    cryptoKey={roomCryptoKey}
+                    keyFingerprint={keyFingerprint}
                   />
                 </React.Fragment>
               );
@@ -507,7 +605,7 @@ export default function App() {
 
         {/* Input Bar */}
         <ChatInput
-          onSendMessage={sendMessage}
+          onSendMessage={handleEncryptedSendMessage}
           onFileSelect={setPendingFile}
           onAudioRecordSend={handleAudioRecordSend}
           onTyping={sendTyping}
@@ -563,6 +661,17 @@ export default function App() {
           message={deleteTarget}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {/* End-to-End Encryption Room Key Prompt Modal */}
+      {showRoomKeyModal && isAuthenticated && (
+        <RoomKeyModal
+          room={room}
+          currentFingerprint={keyFingerprint}
+          onSetKey={handleSetRoomKey}
+          onClose={() => setShowRoomKeyModal(false)}
+          isOptional={Boolean(roomCryptoKey)}
         />
       )}
     </div>
