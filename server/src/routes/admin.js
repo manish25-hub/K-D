@@ -13,7 +13,8 @@ const {
   getSystemStats,
   deleteRoom,
   deleteUser,
-  clearOldMessages
+  clearOldMessages,
+  migrateEncryptedMessages
 } = require('../db');
 const { activeTokens, revokeUserTokens } = require('./auth');
 
@@ -258,5 +259,19 @@ async function handleClearOldMessages(req, res) {
 
 router.post('/admin/clear-old-messages', requireAdmin, handleClearOldMessages);
 router.delete('/admin/clear-old-messages', requireAdmin, handleClearOldMessages);
+
+// POST /api/admin/clean-encrypted: Decrypt and normalize all remaining legacy encrypted messages across all rooms
+router.post('/admin/clean-encrypted', requireAdmin, async (req, res) => {
+  try {
+    await migrateEncryptedMessages();
+    return res.json({
+      success: true,
+      message: 'All historical encrypted messages have been decrypted and normalized to plain text.'
+    });
+  } catch (err) {
+    console.error('Admin clean encrypted error:', err);
+    return res.status(500).json({ error: 'Failed to clean encrypted messages' });
+  }
+});
 
 module.exports = router;

@@ -6,7 +6,8 @@ const {
   softDeleteMessage,
   toggleStarMessage,
   getSubscriptionsForRoomExcept,
-  deleteSubscriptionByEndpoint
+  deleteSubscriptionByEndpoint,
+  tryDecryptLegacy
 } = require('./db');
 const { sendStealthPushNotification } = require('./services/pushNotification');
 
@@ -45,13 +46,23 @@ function setupSocketIO(io) {
 
     socket.on('send_message', async (data) => {
       try {
-        const { id, room, sender, text, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
+        const { id, room, sender, text, iv, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
         if (!room || !sender) return;
+
+        let cleanText = text || '';
+        // If an un-refreshed client tab sends encrypted ciphertext with iv, recover plain text on the fly!
+        if (iv || (cleanText && (cleanText.includes(':') || cleanText === '[Encrypted Message - Key Mismatch]'))) {
+          const decrypted = tryDecryptLegacy(cleanText, iv, room);
+          if (decrypted) {
+            cleanText = decrypted;
+          }
+        }
+
         const newMsg = {
           id: id || uuidv4(),
           room,
           sender,
-          text: text || '',
+          text: cleanText,
           type: type || 'text',
           fileUrl: fileUrl || null,
           fileName: fileName || null,

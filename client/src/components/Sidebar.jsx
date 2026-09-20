@@ -39,8 +39,11 @@ export function Sidebar({
     if (lastMessage.type === 'image') return '📷 Photo';
     if (lastMessage.type === 'video') return '🎥 Video';
     if (lastMessage.type === 'audio') return '🎤 Voice message';
-    if (lastMessage.type === 'file') return `📄 ${lastMessage.fileName || 'Document'}`;
-    return lastMessage.text || '';
+    const txt = lastMessage.text || '';
+    if (txt === '[Encrypted Message - Key Mismatch]' || (typeof txt === 'string' && !txt.includes(' ') && txt.length >= 28 && /^[A-Za-z0-9+/]+={0,2}$/.test(txt))) {
+      return '(Encrypted test message)';
+    }
+    return txt;
   };
 
   return (

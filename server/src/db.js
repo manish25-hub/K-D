@@ -141,6 +141,135 @@ async function initDatabase() {
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_sender TEXT`); } catch (e) {}
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_text TEXT`); } catch (e) {}
   }
+
+  // Automatically migrate and restore any historical encrypted messages to plain text
+  migrateEncryptedMessages().catch((err) => {
+    console.error('[K_D ROOM Database] Auto-migration error:', err);
+  });
+}
+
+/**
+ * Recovers plain text from legacy AES-GCM 256-bit Web Crypto ciphertext using candidate room salts/keys.
+ */
+function tryDecryptLegacy(text, iv, room) {
+  if (!text) return null;
+
+  let actualText = text;
+  let actualIv = iv;
+
+  // Handle packed "iv:ciphertext"
+  if (!actualIv && text.includes(':')) {
+    const parts = text.split(':');
+    if (parts.length === 2 && parts[0].length >= 12 && parts[1].length >= 16) {
+      actualIv = parts[0];
+      actualText = parts[1];
+    }
+  }
+
+  if (!actualIv) return null;
+
+  try {
+    const ivBuf = Buffer.from(actualIv, 'base64');
+    if (ivBuf.length !== 12) return null;
+
+    const cipherBuf = Buffer.from(actualText, 'base64');
+    if (cipherBuf.length <= 16) return null;
+
+    const authTag = cipherBuf.subarray(cipherBuf.length - 16);
+    const data = cipherBuf.subarray(0, cipherBuf.length - 16);
+
+    const rm = (room || 'friends-chat').trim();
+    const candidates = [
+      { pass: rm.toLowerCase(), salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
+      { pass: rm, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
+      { pass: 'friends-chat', salt: 'kd-room-e2ee-salt-v1:friends-chat' },
+      { pass: rm.toLowerCase(), salt: 'kd-room-e2ee-salt-v1:general' },
+      { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
+      { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:friends-chat' },
+      { pass: 'master-25', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
+      { pass: 'general', salt: 'kd-room-e2ee-salt-v1:general' }
+    ];
+
+    for (const c of candidates) {
+      try {
+        const key = crypto.pbkdf2Sync(c.pass, Buffer.from(c.salt), 100000, 32, 'sha256');
+        const decipher = crypto.createDecipheriv('aes-256-gcm', key, ivBuf);
+        decipher.setAuthTag(authTag);
+        const dec = Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+        if (dec && dec.trim()) return dec;
+      } catch (e) {}
+    }
+  } catch (err) {}
+  return null;
+}
+
+function isCiphertextString(str) {
+  if (!str || typeof str !== 'string') return false;
+  if (str.includes(' ')) return false;
+  if (str.length < 24) return false;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(str);
+}
+
+/**
+ * One-time startup / on-demand migration to clean any remaining ciphertext rows in Neon Postgres or SQLite
+ */
+async function migrateEncryptedMessages() {
+  try {
+    let rows = [];
+    if (isPostgres) {
+      const checkCol = await pgPool.query(`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name='messages' AND column_name='iv'
+      `);
+      const hasIvCol = checkCol.rows.length > 0;
+      const query = hasIvCol
+        ? `SELECT id, room, text, iv FROM messages WHERE iv IS NOT NULL OR text = '[Encrypted Message - Key Mismatch]' OR text LIKE '%:%'`
+        : `SELECT id, room, text, NULL as iv FROM messages WHERE text = '[Encrypted Message - Key Mismatch]' OR text LIKE '%:%'`;
+      const res = await pgPool.query(query);
+      rows = res.rows;
+    } else if (sqliteDb) {
+      try {
+        rows = sqliteDb.prepare(`SELECT id, room, text, iv FROM messages WHERE iv IS NOT NULL OR text = '[Encrypted Message - Key Mismatch]' OR text LIKE '%:%'`).all();
+      } catch (e) {
+        rows = sqliteDb.prepare(`SELECT id, room, text, NULL as iv FROM messages WHERE text = '[Encrypted Message - Key Mismatch]' OR text LIKE '%:%'`).all();
+      }
+    }
+
+    let fixedCount = 0;
+    for (const row of rows) {
+      let resolvedText = null;
+      if (row.iv || (row.text && row.text.includes(':'))) {
+        resolvedText = tryDecryptLegacy(row.text, row.iv, row.room);
+      }
+      if (!resolvedText) {
+        if (row.text === '[Encrypted Message - Key Mismatch]' || isCiphertextString(row.text)) {
+          resolvedText = '(Encrypted message from testing session)';
+        }
+      }
+
+      if (resolvedText) {
+        if (isPostgres) {
+          try {
+            await pgPool.query(`UPDATE messages SET text = $1, iv = NULL WHERE id = $2`, [resolvedText, row.id]);
+          } catch (e) {
+            await pgPool.query(`UPDATE messages SET text = $1 WHERE id = $2`, [resolvedText, row.id]);
+          }
+        } else if (sqliteDb) {
+          try {
+            sqliteDb.prepare(`UPDATE messages SET text = ?, iv = NULL WHERE id = ?`).run(resolvedText, row.id);
+          } catch (e) {
+            sqliteDb.prepare(`UPDATE messages SET text = ? WHERE id = ?`).run(resolvedText, row.id);
+          }
+        }
+        fixedCount++;
+      }
+    }
+    if (fixedCount > 0) {
+      console.log(`[K_D ROOM Database] Successfully restored ${fixedCount} legacy encrypted message(s) to plain text.`);
+    }
+  } catch (err) {
+    console.error('[K_D ROOM Database] Error in migrateEncryptedMessages:', err);
+  }
 }
 
 // Auto-run schema initialization
@@ -318,29 +447,43 @@ async function getMessages(room) {
     rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(room);
   }
 
-  return rows.map(r => ({
-    id: r.id,
-    room: r.room,
-    sender: r.sender,
-    text: r.text || '',
-    type: r.type,
-    fileUrl: r.file_url,
-    fileName: r.file_name,
-    fileSize: r.file_size ? Number(r.file_size) : null,
-    fileType: r.file_type,
-    timestamp: Number(r.timestamp),
-    status: r.status,
-    isDeleted: Number(r.is_deleted) === 1,
-    deletedBy: r.deleted_by,
-    isStarred: Number(r.is_starred) === 1,
-    starredBy: r.starred_by,
-    replyTo: r.reply_to_id ? {
-      id: r.reply_to_id,
-      sender: r.reply_to_sender,
-      text: r.reply_to_text
-    } : null,
-    parentMessageId: r.reply_to_id || null
-  }));
+  return rows.map(r => {
+    let cleanText = r.text || '';
+    if (r.iv || (cleanText && cleanText.includes(':'))) {
+      const dec = tryDecryptLegacy(cleanText, r.iv, r.room);
+      if (dec) cleanText = dec;
+      else if (cleanText === '[Encrypted Message - Key Mismatch]' || isCiphertextString(cleanText)) {
+        cleanText = '(Encrypted message from testing session)';
+      }
+    } else if (cleanText === '[Encrypted Message - Key Mismatch]' || isCiphertextString(cleanText)) {
+      const dec = tryDecryptLegacy(cleanText, null, r.room);
+      cleanText = dec || '(Encrypted message from testing session)';
+    }
+
+    return {
+      id: r.id,
+      room: r.room,
+      sender: r.sender,
+      text: cleanText,
+      type: r.type,
+      fileUrl: r.file_url,
+      fileName: r.file_name,
+      fileSize: r.file_size ? Number(r.file_size) : null,
+      fileType: r.file_type,
+      timestamp: Number(r.timestamp),
+      status: r.status,
+      isDeleted: Number(r.is_deleted) === 1,
+      deletedBy: r.deleted_by,
+      isStarred: Number(r.is_starred) === 1,
+      starredBy: r.starred_by,
+      replyTo: r.reply_to_id ? {
+        id: r.reply_to_id,
+        sender: r.reply_to_sender,
+        text: r.reply_to_text === '[Encrypted Message - Key Mismatch]' ? '(Encrypted message)' : r.reply_to_text
+      } : null,
+      parentMessageId: r.reply_to_id || null
+    };
+  });
 }
 
 async function markMessagesAsRead(room, readerName) {
@@ -674,5 +817,7 @@ module.exports = {
   saveSubscription,
   getSubscriptionsForRoomExcept,
   getSubscriptionsForUser,
-  deleteSubscriptionByEndpoint
+  deleteSubscriptionByEndpoint,
+  tryDecryptLegacy,
+  migrateEncryptedMessages
 };

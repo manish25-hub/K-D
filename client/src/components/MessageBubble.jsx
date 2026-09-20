@@ -17,10 +17,21 @@ function getFileIcon(fileName = '') {
   return <File size={28} className="text-purple-400" />;
 }
 
+function formatDisplayText(raw) {
+  if (!raw) return '';
+  if (raw === '[Encrypted Message - Key Mismatch]') {
+    return '(Encrypted test message)';
+  }
+  if (typeof raw === 'string' && !raw.includes(' ') && raw.length >= 28 && /^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
+    return '(Encrypted test message)';
+  }
+  return raw;
+}
+
 export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply }) {
   const isOut = message.sender === currentUser;
-  const displayText = message.text || '';
-  const replyDisplayText = message.replyTo?.text || '';
+  const displayText = formatDisplayText(message.text);
+  const replyDisplayText = formatDisplayText(message.replyTo?.text);
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const touchStartRef = useRef({ x: 0, y: 0 });
