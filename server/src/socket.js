@@ -45,14 +45,13 @@ function setupSocketIO(io) {
 
     socket.on('send_message', async (data) => {
       try {
-        const { id, room, sender, text, iv, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
+        const { id, room, sender, text, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
         if (!room || !sender) return;
         const newMsg = {
           id: id || uuidv4(),
           room,
           sender,
           text: text || '',
-          iv: iv || null,
           type: type || 'text',
           fileUrl: fileUrl || null,
           fileName: fileName || null,

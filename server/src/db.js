@@ -53,7 +53,6 @@ async function initDatabase() {
           room VARCHAR(128) NOT NULL,
           sender VARCHAR(64) NOT NULL,
           text TEXT,
-          iv VARCHAR(64),
           type VARCHAR(32) NOT NULL DEFAULT 'text',
           file_url TEXT,
           file_name TEXT,
@@ -75,7 +74,6 @@ async function initDatabase() {
 
         ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id VARCHAR(64);
         ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_sender VARCHAR(64);
-        ALTER TABLE messages ADD COLUMN IF NOT EXISTS iv VARCHAR(64);
         CREATE TABLE IF NOT EXISTS subscriptions (
           id VARCHAR(64) PRIMARY KEY,
           username VARCHAR(64) NOT NULL,
@@ -108,7 +106,6 @@ async function initDatabase() {
         room TEXT NOT NULL,
         sender TEXT NOT NULL,
         text TEXT,
-        iv TEXT,
         type TEXT NOT NULL DEFAULT 'text',
         file_url TEXT,
         file_name TEXT,
@@ -143,7 +140,6 @@ async function initDatabase() {
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_id TEXT`); } catch (e) {}
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_sender TEXT`); } catch (e) {}
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_text TEXT`); } catch (e) {}
-    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN iv TEXT`); } catch (e) {}
   }
 }
 
@@ -257,7 +253,6 @@ async function saveMessage(msg) {
     room: msg.room,
     sender: msg.sender,
     text: msg.text || '',
-    iv: msg.iv || null,
     type: msg.type || 'text',
     file_url: msg.fileUrl || null,
     file_name: msg.fileName || null,
@@ -277,10 +272,10 @@ async function saveMessage(msg) {
   if (isPostgres) {
     await pgPool.query(
       `INSERT INTO messages 
-       (id, room, sender, text, iv, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+       (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
-        record.id, record.room, record.sender, record.text, record.iv, record.type,
+        record.id, record.room, record.sender, record.text, record.type,
         record.file_url, record.file_name, record.file_size, record.file_type,
         record.timestamp, record.status, record.is_deleted, record.deleted_by,
         record.is_starred, record.starred_by,
@@ -289,14 +284,13 @@ async function saveMessage(msg) {
     );
   } else {
     sqliteDb.prepare(`
-      INSERT INTO messages (id, room, sender, text, iv, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
-      VALUES (@id, @room, @sender, @text, @iv, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by, @reply_to_id, @reply_to_sender, @reply_to_text)
+      INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
+      VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by, @reply_to_id, @reply_to_sender, @reply_to_text)
     `).run(record);
   }
 
   return {
     ...record,
-    iv: record.iv,
     fileUrl: record.file_url,
     fileName: record.file_name,
     fileSize: record.file_size,
@@ -328,8 +322,7 @@ async function getMessages(room) {
     id: r.id,
     room: r.room,
     sender: r.sender,
-    text: r.text,
-    iv: r.iv || null,
+    text: r.text || '',
     type: r.type,
     fileUrl: r.file_url,
     fileName: r.file_name,
@@ -405,8 +398,7 @@ async function getMessage(id) {
     id: r.id,
     room: r.room,
     sender: r.sender,
-    text: r.text,
-    iv: r.iv || null,
+    text: r.text || '',
     type: r.type,
     fileUrl: r.file_url,
     fileName: r.file_name,

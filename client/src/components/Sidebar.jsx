@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Users, Copy, Check, Share2, ShieldCheck, MessageSquare, LogOut, ChevronRight, Lock } from 'lucide-react';
+import { Users, Copy, Check, Share2, ShieldCheck, MessageSquare, LogOut, ChevronRight } from 'lucide-react';
 import { getAvatarColor, getInitials, formatTime } from '../utils/formatters';
-import { useDecryptedText } from '../utils/crypto';
 
 export function Sidebar({
   currentUser,
@@ -13,20 +12,11 @@ export function Sidebar({
   activeFriendName,
   isFriendOnline,
   onLogout,
-  onSelectChat,
-  cryptoKey,
-  keyFingerprint
+  onSelectChat
 }) {
   const [isCopied, setIsCopied] = useState(false);
   const [isChangingRoom, setIsChangingRoom] = useState(false);
   const [roomInput, setRoomInput] = useState(room);
-
-  const decryptedSnippet = useDecryptedText(
-    lastMessage?.type === 'text' ? lastMessage?.text : null,
-    lastMessage?.iv,
-    cryptoKey,
-    keyFingerprint
-  );
 
   const copyRoomLink = () => {
     const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(room)}`;
@@ -50,7 +40,7 @@ export function Sidebar({
     if (lastMessage.type === 'video') return '🎥 Video';
     if (lastMessage.type === 'audio') return '🎤 Voice message';
     if (lastMessage.type === 'file') return `📄 ${lastMessage.fileName || 'Document'}`;
-    return decryptedSnippet || lastMessage.text || '';
+    return lastMessage.text || '';
   };
 
   return (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Folder, LogOut, ArrowLeft, Download, EyeOff, ShieldCheck } from 'lucide-react';
+import { Search, Folder, LogOut, ArrowLeft, Download, EyeOff } from 'lucide-react';
 import { getAvatarColor, getInitials } from '../utils/formatters';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -56,12 +56,6 @@ export function ChatHeader({
             <Download size={18} />
           </button>
         )}
-        <div
-          className="p-2 rounded-full text-[#00a884] flex items-center gap-1 select-none"
-          title="End-to-End Encrypted (AES-GCM 256-bit)"
-        >
-          <ShieldCheck size={18} />
-        </div>
         <button onClick={onToggleSearch} className="p-2 hover:bg-[#111b21]/60 hover:text-[#e9edef] rounded-full transition-colors" title="Search in chat">
           <Search size={18} />
         </button>

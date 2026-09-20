@@ -2,11 +2,10 @@ import React, { useRef, useState } from 'react';
 import {
   Check, CheckCheck, Download, FileText, Star,
   FileSpreadsheet, FileArchive, FileCode, File, Ban,
-  MoreVertical, Reply, Lock
+  MoreVertical, Reply
 } from 'lucide-react';
 import { formatTime, formatFileSize } from '../utils/formatters';
 import { AudioPlayer } from './AudioPlayer';
-import { useDecryptedText } from '../utils/crypto';
 
 function getFileIcon(fileName = '') {
   const ext = fileName.split('.').pop().toLowerCase();
@@ -18,10 +17,10 @@ function getFileIcon(fileName = '') {
   return <File size={28} className="text-purple-400" />;
 }
 
-export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply, cryptoKey, keyFingerprint }) {
+export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply }) {
   const isOut = message.sender === currentUser;
-  const displayText = useDecryptedText(message.text, message.iv, cryptoKey, keyFingerprint);
-  const replyDisplayText = useDecryptedText(message.replyTo?.text, message.replyTo?.iv, cryptoKey, keyFingerprint);
+  const displayText = message.text || '';
+  const replyDisplayText = message.replyTo?.text || '';
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const touchStartRef = useRef({ x: 0, y: 0 });
@@ -227,14 +226,7 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
               <img src={message.fileUrl} alt={message.fileName || 'Image'} className="w-full h-auto object-cover max-h-72 hover:brightness-95 transition-all" loading="lazy" />
             </div>
             {displayText && (
-              displayText === '[Encrypted Message - Key Mismatch]' ? (
-                <div className="flex items-center gap-1.5 py-0.5 px-1 text-amber-400 text-xs font-mono italic select-none">
-                  <Lock size={13} className="shrink-0" />
-                  <span>[Encrypted Message - Key Mismatch]</span>
-                </div>
-              ) : (
-                <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
-              )
+              <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
             )}
           </div>
         )}
@@ -246,14 +238,7 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
               <video src={message.fileUrl} controls className="w-full max-h-72 object-contain" />
             </div>
             {displayText && (
-              displayText === '[Encrypted Message - Key Mismatch]' ? (
-                <div className="flex items-center gap-1.5 py-0.5 px-1 text-amber-400 text-xs font-mono italic select-none">
-                  <Lock size={13} className="shrink-0" />
-                  <span>[Encrypted Message - Key Mismatch]</span>
-                </div>
-              ) : (
-                <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
-              )
+              <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
             )}
           </div>
         )}
@@ -263,14 +248,7 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
           <div className="flex flex-col gap-1">
             <AudioPlayer src={message.fileUrl} isOut={isOut} />
             {displayText && (
-              displayText === '[Encrypted Message - Key Mismatch]' ? (
-                <div className="flex items-center gap-1.5 py-0.5 px-1 text-amber-400 text-xs font-mono italic select-none">
-                  <Lock size={13} className="shrink-0" />
-                  <span>[Encrypted Message - Key Mismatch]</span>
-                </div>
-              ) : (
-                <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
-              )
+              <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
             )}
           </div>
         )}
@@ -294,28 +272,14 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
               </button>
             </div>
             {displayText && (
-              displayText === '[Encrypted Message - Key Mismatch]' ? (
-                <div className="flex items-center gap-1.5 py-0.5 px-1 text-amber-400 text-xs font-mono italic select-none">
-                  <Lock size={13} className="shrink-0" />
-                  <span>[Encrypted Message - Key Mismatch]</span>
-                </div>
-              ) : (
-                <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
-              )
+              <p className="px-1 text-sm whitespace-pre-wrap break-words">{displayText}</p>
             )}
           </div>
         )}
 
         {/* Plain Text */}
         {message.type === 'text' && (
-          displayText === '[Encrypted Message - Key Mismatch]' ? (
-            <div className="flex items-center gap-1.5 py-1 px-1 text-amber-400 text-xs font-mono italic select-none">
-              <Lock size={14} className="shrink-0" />
-              <span>[Encrypted Message - Key Mismatch]</span>
-            </div>
-          ) : (
-            <p className="whitespace-pre-wrap break-words px-1 pt-0.5 leading-relaxed text-[13.5px] sm:text-[14.2px]">{displayText}</p>
-          )
+          <p className="whitespace-pre-wrap break-words px-1 pt-0.5 leading-relaxed text-[13.5px] sm:text-[14.2px]">{displayText}</p>
         )}
 
         {/* Timestamp, Star & Status */}

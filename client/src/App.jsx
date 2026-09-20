@@ -17,7 +17,6 @@ import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
 import { formatDateDivider } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
-import { deriveRoomKey, encryptMessage, clearDecryptionCache } from './utils/crypto';
 import { UploadCloud, Search, X } from 'lucide-react';
 
 function checkIsAdminPath() {
@@ -37,10 +36,6 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
-
-  // End-to-End Encryption (E2EE) state: held strictly in temporary React memory
-  const [roomCryptoKey, setRoomCryptoKey] = useState(null);
-  const [keyFingerprint, setKeyFingerprint] = useState('');
 
   // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -164,9 +159,6 @@ export default function App() {
     localStorage.setItem('kd_room', selectedRoom);
     setIsAuthenticated(true);
     setMobileView('chat');
-    setRoomCryptoKey(null);
-    setKeyFingerprint('');
-    clearDecryptionCache();
   };
 
   const handleAdminDirectLogin = ({ user: authUser, token }) => {
@@ -196,43 +188,17 @@ export default function App() {
     setIsUnlocked(false);
     setMobileView('chat');
     setReplyToMessage(null);
-    setRoomCryptoKey(null);
-    setKeyFingerprint('');
-    clearDecryptionCache();
   };
 
   const handleChangeRoom = (newRoom) => {
     if (newRoom !== room) {
       setRoom(newRoom);
       localStorage.setItem('kd_room', newRoom);
-      setRoomCryptoKey(null);
-      setKeyFingerprint('');
-      clearDecryptionCache();
     }
     setMobileView('chat');
     setIsAdminView(false);
     setReplyToMessage(null);
   };
-
-  // Seamless Automated E2EE: Automatically derive 256-bit AES-GCM key from room passphrase
-  useEffect(() => {
-    if (!room) return;
-    let isCurrent = true;
-    deriveRoomKey(room)
-      .then(({ cryptoKey, fingerprint }) => {
-        if (isCurrent) {
-          setRoomCryptoKey(cryptoKey);
-          setKeyFingerprint(fingerprint);
-        }
-      })
-      .catch((err) => {
-        console.error('[E2EE] Auto key derivation error:', err);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [room]);
 
   const openAdminView = () => {
     setIsAdminView(true);
@@ -244,56 +210,27 @@ export default function App() {
     window.history.pushState({}, '', room ? `/?room=${encodeURIComponent(room)}` : '/');
   };
 
-  // ── Encrypt-Before-Send Message Handler ──
-  const handleEncryptedSendMessage = async (msgData) => {
-    try {
-      let activeKey = roomCryptoKey;
-      if (!activeKey && room) {
-        const derived = await deriveRoomKey(room);
-        setRoomCryptoKey(derived.cryptoKey);
-        setKeyFingerprint(derived.fingerprint);
-        activeKey = derived.cryptoKey;
-      }
-      if (!activeKey) {
-        throw new Error('Room encryption key unavailable');
-      }
-
-      const messageId = window.crypto?.randomUUID ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).substring(2, 9));
-      const plainText = msgData.text || '';
-      const { ciphertext, iv } = await encryptMessage(plainText, activeKey);
-
-      sendMessage({
-        id: messageId,
-        text: ciphertext,
-        iv,
-        type: msgData.type || 'text',
-        replyTo: msgData.replyTo ? {
-          id: msgData.replyTo.id,
-          sender: msgData.replyTo.sender,
-          text: msgData.replyTo.text,
-          iv: msgData.replyTo.iv,
-          type: msgData.replyTo.type,
-          fileName: msgData.replyTo.fileName
-        } : null
-      });
-      setReplyToMessage(null);
-    } catch (err) {
-      console.error('[E2EE] Encryption failed before send:', err);
-      alert('Failed to encrypt message. Please try again.');
-    }
+  // ── Send Message Handler ──
+  const handleSendMessage = (msgData) => {
+    const messageId = window.crypto?.randomUUID ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).substring(2, 9));
+    sendMessage({
+      id: messageId,
+      text: msgData.text || '',
+      type: msgData.type || 'text',
+      replyTo: msgData.replyTo ? {
+        id: msgData.replyTo.id,
+        sender: msgData.replyTo.sender,
+        text: msgData.replyTo.text,
+        type: msgData.replyTo.type,
+        fileName: msgData.replyTo.fileName
+      } : null
+    });
+    setReplyToMessage(null);
   };
 
   // ── File upload ──
   const handleUploadAndSend = async (file, caption = '') => {
     try {
-      let activeKey = roomCryptoKey;
-      if (!activeKey && room) {
-        const derived = await deriveRoomKey(room);
-        setRoomCryptoKey(derived.cryptoKey);
-        setKeyFingerprint(derived.fingerprint);
-        activeKey = derived.cryptoKey;
-      }
-
       setIsUploading(true);
       const formData = new FormData();
       formData.append('file', file);
@@ -302,19 +239,10 @@ export default function App() {
       const data = await res.json();
 
       const messageId = window.crypto?.randomUUID ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).substring(2, 9));
-      let encryptedCaption = '';
-      let captionIv = '';
-
-      if (caption && activeKey) {
-        const enc = await encryptMessage(caption, activeKey);
-        encryptedCaption = enc.ciphertext;
-        captionIv = enc.iv;
-      }
 
       sendMessage({
         id: messageId,
-        text: encryptedCaption,
-        iv: captionIv,
+        text: caption || '',
         type: data.fileType,
         fileUrl: data.fileUrl,
         fileName: data.fileName,
@@ -322,7 +250,7 @@ export default function App() {
       });
       setPendingFile(null);
     } catch (err) {
-      console.error('[E2EE] File upload error:', err);
+      console.error('[Upload error]:', err);
       alert('Failed to upload file.');
     } finally {
       setIsUploading(false);
@@ -515,8 +443,6 @@ export default function App() {
           isFriendOnline={isFriendOnline}
           onLogout={handleLogout}
           onSelectChat={() => setMobileView('chat')}
-          cryptoKey={roomCryptoKey}
-          keyFingerprint={keyFingerprint}
         />
       </div>
 
@@ -602,8 +528,6 @@ export default function App() {
                     onMediaClick={setLightboxMedia}
                     onContextMenu={handleContextMenu}
                     onReply={setReplyToMessage}
-                    cryptoKey={roomCryptoKey}
-                    keyFingerprint={keyFingerprint}
                   />
                 </React.Fragment>
               );
@@ -614,7 +538,7 @@ export default function App() {
 
         {/* Input Bar */}
         <ChatInput
-          onSendMessage={handleEncryptedSendMessage}
+          onSendMessage={handleSendMessage}
           onFileSelect={setPendingFile}
           onAudioRecordSend={handleAudioRecordSend}
           onTyping={sendTyping}
