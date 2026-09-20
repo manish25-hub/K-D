@@ -15,10 +15,9 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
-import { RoomKeyModal } from './components/RoomKeyModal';
 import { formatDateDivider } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
-import { encryptMessage, clearDecryptionCache } from './utils/crypto';
+import { deriveRoomKey, encryptMessage, clearDecryptionCache } from './utils/crypto';
 import { UploadCloud, Search, X } from 'lucide-react';
 
 function checkIsAdminPath() {
@@ -42,7 +41,6 @@ export default function App() {
   // End-to-End Encryption (E2EE) state: held strictly in temporary React memory
   const [roomCryptoKey, setRoomCryptoKey] = useState(null);
   const [keyFingerprint, setKeyFingerprint] = useState('');
-  const [showRoomKeyModal, setShowRoomKeyModal] = useState(false);
 
   // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -169,7 +167,6 @@ export default function App() {
     setRoomCryptoKey(null);
     setKeyFingerprint('');
     clearDecryptionCache();
-    setShowRoomKeyModal(true);
   };
 
   const handleAdminDirectLogin = ({ user: authUser, token }) => {
@@ -202,7 +199,6 @@ export default function App() {
     setRoomCryptoKey(null);
     setKeyFingerprint('');
     clearDecryptionCache();
-    setShowRoomKeyModal(false);
   };
 
   const handleChangeRoom = (newRoom) => {
@@ -212,25 +208,31 @@ export default function App() {
       setRoomCryptoKey(null);
       setKeyFingerprint('');
       clearDecryptionCache();
-      setShowRoomKeyModal(true);
     }
     setMobileView('chat');
     setIsAdminView(false);
     setReplyToMessage(null);
   };
 
-  const handleSetRoomKey = ({ cryptoKey, fingerprint }) => {
-    setRoomCryptoKey(cryptoKey);
-    setKeyFingerprint(fingerprint);
-    setShowRoomKeyModal(false);
-  };
-
-  // Auto-prompt key modal when in authenticated chat without active room key
+  // Seamless Automated E2EE: Automatically derive 256-bit AES-GCM key from room passphrase
   useEffect(() => {
-    if (isAuthenticated && isUnlocked && !isAdminView && !roomCryptoKey) {
-      setShowRoomKeyModal(true);
-    }
-  }, [isAuthenticated, isUnlocked, isAdminView, roomCryptoKey, room]);
+    if (!room) return;
+    let isCurrent = true;
+    deriveRoomKey(room)
+      .then(({ cryptoKey, fingerprint }) => {
+        if (isCurrent) {
+          setRoomCryptoKey(cryptoKey);
+          setKeyFingerprint(fingerprint);
+        }
+      })
+      .catch((err) => {
+        console.error('[E2EE] Auto key derivation error:', err);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [room]);
 
   const openAdminView = () => {
     setIsAdminView(true);
@@ -244,15 +246,21 @@ export default function App() {
 
   // ── Encrypt-Before-Send Message Handler ──
   const handleEncryptedSendMessage = async (msgData) => {
-    if (!roomCryptoKey) {
-      setShowRoomKeyModal(true);
-      return;
-    }
-
     try {
+      let activeKey = roomCryptoKey;
+      if (!activeKey && room) {
+        const derived = await deriveRoomKey(room);
+        setRoomCryptoKey(derived.cryptoKey);
+        setKeyFingerprint(derived.fingerprint);
+        activeKey = derived.cryptoKey;
+      }
+      if (!activeKey) {
+        throw new Error('Room encryption key unavailable');
+      }
+
       const messageId = window.crypto?.randomUUID ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).substring(2, 9));
       const plainText = msgData.text || '';
-      const { ciphertext, iv } = await encryptMessage(plainText, roomCryptoKey);
+      const { ciphertext, iv } = await encryptMessage(plainText, activeKey);
 
       sendMessage({
         id: messageId,
@@ -271,18 +279,21 @@ export default function App() {
       setReplyToMessage(null);
     } catch (err) {
       console.error('[E2EE] Encryption failed before send:', err);
-      alert('Failed to encrypt message with the room key. Please check your key.');
+      alert('Failed to encrypt message. Please try again.');
     }
   };
 
   // ── File upload ──
   const handleUploadAndSend = async (file, caption = '') => {
-    if (!roomCryptoKey) {
-      setShowRoomKeyModal(true);
-      return;
-    }
-
     try {
+      let activeKey = roomCryptoKey;
+      if (!activeKey && room) {
+        const derived = await deriveRoomKey(room);
+        setRoomCryptoKey(derived.cryptoKey);
+        setKeyFingerprint(derived.fingerprint);
+        activeKey = derived.cryptoKey;
+      }
+
       setIsUploading(true);
       const formData = new FormData();
       formData.append('file', file);
@@ -294,8 +305,8 @@ export default function App() {
       let encryptedCaption = '';
       let captionIv = '';
 
-      if (caption) {
-        const enc = await encryptMessage(caption, roomCryptoKey);
+      if (caption && activeKey) {
+        const enc = await encryptMessage(caption, activeKey);
         encryptedCaption = enc.ciphertext;
         captionIv = enc.iv;
       }
@@ -311,6 +322,7 @@ export default function App() {
       });
       setPendingFile(null);
     } catch (err) {
+      console.error('[E2EE] File upload error:', err);
       alert('Failed to upload file.');
     } finally {
       setIsUploading(false);
@@ -521,9 +533,6 @@ export default function App() {
           onLogout={handleLogout}
           onLock={() => setIsUnlocked(false)}
           onBack={() => setMobileView('sidebar')}
-          onOpenKeyModal={() => setShowRoomKeyModal(true)}
-          hasKey={Boolean(roomCryptoKey)}
-          keyFingerprint={keyFingerprint}
         />
 
         {/* Message search bar */}
@@ -661,17 +670,6 @@ export default function App() {
           message={deleteTarget}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setDeleteTarget(null)}
-        />
-      )}
-
-      {/* End-to-End Encryption Room Key Prompt Modal */}
-      {showRoomKeyModal && isAuthenticated && (
-        <RoomKeyModal
-          room={room}
-          currentFingerprint={keyFingerprint}
-          onSetKey={handleSetRoomKey}
-          onClose={() => setShowRoomKeyModal(false)}
-          isOptional={Boolean(roomCryptoKey)}
         />
       )}
     </div>

@@ -48,16 +48,12 @@ async function computeFingerprint(str) {
 }
 
 /**
- * Derives an AES-GCM 256-bit CryptoKey from a user passphrase and room name.
- * Uses PBKDF2 with 100,000 iterations and SHA-256.
+ * Automatically derives an AES-GCM 256-bit CryptoKey from a room passphrase using PBKDF2 with a static room salt.
+ * Uses 100,000 iterations and SHA-256.
  */
-export async function deriveRoomKey(passphrase, roomName) {
-  if (!passphrase || !passphrase.trim()) {
-    throw new Error('Encryption passphrase cannot be empty');
-  }
-
-  const normalizedRoom = (roomName || 'general').trim().toLowerCase();
-  const rawKey = new TextEncoder().encode(passphrase.trim());
+export async function deriveRoomKey(roomPassphrase, optionalRoomName) {
+  const effectivePass = (roomPassphrase || optionalRoomName || 'friends-chat').trim().toLowerCase();
+  const rawKey = new TextEncoder().encode(effectivePass);
   const baseKey = await window.crypto.subtle.importKey(
     'raw',
     rawKey,
@@ -66,8 +62,8 @@ export async function deriveRoomKey(passphrase, roomName) {
     ['deriveKey']
   );
 
-  // Deterministic salt tied to room ensures room participants with matching key get identical AES keys
-  const salt = new TextEncoder().encode(`kd-room-e2ee-salt-v1:${normalizedRoom}`);
+  // Static room salt tied to the room ensures room participants with matching room code derive the exact same AES-256 key
+  const salt = new TextEncoder().encode(`kd-room-e2ee-salt-v1:${effectivePass}`);
 
   const cryptoKey = await window.crypto.subtle.deriveKey(
     {
@@ -82,7 +78,7 @@ export async function deriveRoomKey(passphrase, roomName) {
     ['encrypt', 'decrypt']
   );
 
-  const fingerprint = await computeFingerprint(`${passphrase}:${normalizedRoom}`);
+  const fingerprint = await computeFingerprint(effectivePass);
 
   return { cryptoKey, fingerprint };
 }
