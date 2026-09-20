@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSocket } from './hooks/useSocket';
 import { Sidebar } from './components/Sidebar';
 import { ChatHeader } from './components/ChatHeader';
@@ -346,6 +346,35 @@ export default function App() {
       )
     : messages;
 
+  // Group messages into calendar date sections so dividers never stack
+  const messageGroups = useMemo(() => {
+    if (!filteredMessages || filteredMessages.length === 0) return [];
+
+    const sorted = [...filteredMessages].sort(
+      (a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0)
+    );
+
+    const groups = [];
+    let currentGroup = null;
+
+    for (const msg of sorted) {
+      const divider = formatDateDivider(msg.timestamp);
+      const groupKey = divider || 'UNKNOWN';
+
+      if (!currentGroup || currentGroup.date !== groupKey) {
+        currentGroup = {
+          date: divider,
+          messages: [msg]
+        };
+        groups.push(currentGroup);
+      } else {
+        currentGroup.messages.push(msg);
+      }
+    }
+
+    return groups;
+  }, [filteredMessages]);
+
   // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
   if (!isAdminView && !isUnlocked) {
     return <KDramaPortal onUnlockChat={() => setIsUnlocked(true)} />;
@@ -536,7 +565,7 @@ export default function App() {
             if (!showStarredBar && starredMessages.length > 0) setShowStarredBar(true);
           }}
         >
-          {filteredMessages.length === 0 ? (
+          {messageGroups.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-4">
               <div className="bg-[#182229] border border-[#222e35] rounded-2xl p-5 sm:p-6 max-w-sm shadow-xl">
                 <p className="text-sm font-semibold text-[#e9edef] mb-1">Welcome to K_D ROOM!</p>
@@ -546,29 +575,27 @@ export default function App() {
               </div>
             </div>
           ) : (
-            filteredMessages.map((msg, index) => {
-              const prevMsg = index > 0 ? filteredMessages[index - 1] : null;
-              const isDifferentDay = !prevMsg || !isSameCalendarDay(msg.timestamp, prevMsg.timestamp);
-
-              return (
-                <React.Fragment key={msg.id}>
-                  {isDifferentDay && (
-                    <div className="sticky top-2 z-10 flex justify-center my-2.5 sm:my-3 pointer-events-none">
-                      <span className="bg-[#182229]/95 backdrop-blur-xs border border-[#222e35] text-[10.5px] sm:text-[11.5px] font-medium text-[#8696a0] px-3.5 py-1 rounded-lg uppercase tracking-wider shadow-md">
-                        {formatDateDivider(msg.timestamp)}
-                      </span>
-                    </div>
-                  )}
+            messageGroups.map((group, groupIdx) => (
+              <div key={`${group.date || 'group'}-${groupIdx}`} className="relative">
+                {group.date && (
+                  <div className="sticky top-2 z-10 flex justify-center my-2.5 sm:my-3 pointer-events-none">
+                    <span className="bg-[#182229]/95 backdrop-blur-xs border border-[#222e35] text-[10.5px] sm:text-[11.5px] font-medium text-[#8696a0] px-3.5 py-1 rounded-lg uppercase tracking-wider shadow-md select-none pointer-events-auto">
+                      {group.date}
+                    </span>
+                  </div>
+                )}
+                {group.messages.map((msg) => (
                   <MessageBubble
+                    key={msg.id}
                     message={msg}
                     currentUser={user}
                     onMediaClick={setLightboxMedia}
                     onContextMenu={handleContextMenu}
                     onReply={setReplyToMessage}
                   />
-                </React.Fragment>
-              );
-            })
+                ))}
+              </div>
+            ))
           )}
           <div ref={messagesEndRef} />
         </div>

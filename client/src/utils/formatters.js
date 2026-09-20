@@ -1,29 +1,40 @@
+export function parseTimestamp(timestamp) {
+  if (!timestamp) return null;
+  if (timestamp instanceof Date) return isNaN(timestamp.getTime()) ? null : timestamp;
+  if (typeof timestamp === 'number') {
+    const d = new Date(timestamp);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const num = Number(timestamp);
+  if (!isNaN(num) && num > 100000000) {
+    const d = new Date(num);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(timestamp);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 export function formatTime(timestamp) {
-  if (!timestamp) return '';
-  const date = new Date(timestamp);
+  const date = parseTimestamp(timestamp);
+  if (!date) return '';
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
 export function formatDateDivider(timestamp) {
-  if (!timestamp) return '';
-  const date = new Date(Number(timestamp));
-  if (isNaN(date.getTime())) return '';
+  const date = parseTimestamp(timestamp);
+  if (!date) return '';
 
   const now = new Date();
 
-  const isToday =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  if (isToday) return 'Today';
+  // Reset hours to compare pure calendar days
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const msgDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday =
-    date.getFullYear() === yesterday.getFullYear() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getDate() === yesterday.getDate();
-  if (isYesterday) return 'Yesterday';
+  const diffTime = today.getTime() - msgDay.getTime();
+  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
 
   const day = date.getDate();
   const month = date.toLocaleDateString('en-US', { month: 'long' });
@@ -32,10 +43,9 @@ export function formatDateDivider(timestamp) {
 }
 
 export function isSameCalendarDay(t1, t2) {
-  if (!t1 || !t2) return false;
-  const d1 = new Date(Number(t1));
-  const d2 = new Date(Number(t2));
-  if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return false;
+  const d1 = parseTimestamp(t1);
+  const d2 = parseTimestamp(t2);
+  if (!d1 || !d2) return false;
   return (
     d1.getFullYear() === d2.getFullYear() &&
     d1.getMonth() === d2.getMonth() &&
