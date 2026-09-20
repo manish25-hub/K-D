@@ -21,7 +21,7 @@ if (DATABASE_URL) {
   });
 
   pgPool.on('error', (err) => {
-    console.error('[K_D ROOM Database] Unexpected PostgreSQL pool error:', err);
+    console.error('[K_D ROOM Database] Unexpected PostgreSQL pool error:', err.message || 'Connection error');
   });
 } else {
   console.log('[K_D ROOM Database] DATABASE_URL not detected. Falling back to local SQLite database...');
@@ -88,7 +88,7 @@ async function initDatabase() {
       `);
       console.log('[K_D ROOM Database] PostgreSQL tables and indexes verified.');
     } catch (err) {
-      console.error('[K_D ROOM Database] PostgreSQL initialization error:', err);
+      console.error('[K_D ROOM Database] PostgreSQL initialization error:', err.message || 'Initialization failed');
     }
   } else if (sqliteDb) {
     sqliteDb.exec(`

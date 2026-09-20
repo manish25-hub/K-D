@@ -50,7 +50,7 @@ router.post('/auth/register', async (req, res) => {
       user: { id: user.id, username: user.username, isAdmin: false }
     });
   } catch (err) {
-    console.error('Registration error:', err);
+    console.error('Registration error:', err.message);
     if (err.code === '23505' || err.message?.includes('UNIQUE') || err.message?.includes('unique') || err.message?.includes('duplicate')) {
       return res.status(409).json({ error: 'Username is already in use.' });
     }
@@ -81,7 +81,7 @@ router.post('/auth/login', async (req, res) => {
       user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
     });
   } catch (err) {
-    console.error('Login error:', err);
+    console.error('Login error:', err.message);
     return res.status(500).json({ error: 'Failed to authenticate user' });
   }
 });
@@ -111,7 +111,7 @@ router.get('/auth/me', async (req, res) => {
       user: { id: user.id, username: user.username, isAdmin: user.isAdmin }
     });
   } catch (err) {
-    console.error('Session retrieval error:', err);
+    console.error('Session retrieval error:', err.message);
     return res.status(500).json({ error: 'Failed to retrieve session' });
   }
 });

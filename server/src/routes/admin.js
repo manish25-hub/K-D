@@ -54,26 +54,41 @@ function generateToken() {
 async function getSessionUser(req) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.substring(7);
+  const token = authHeader.substring(7).trim();
+  if (!token) return null;
   const session = activeTokens.get(token);
-  if (!session) return null;
+  if (!session || !session.username) return null;
   return await getUserByUsername(session.username);
 }
 
 // Middleware: Require Admin
 async function requireAdmin(req, res, next) {
   try {
-    const user = await getSessionUser(req);
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Unauthorized: Authentication token required' });
+    }
+
+    const token = authHeader.substring(7).trim();
+    const session = activeTokens.get(token);
+    if (!session || !session.username) {
+      return res.status(401).json({ error: 'Unauthorized: Session invalid or expired' });
+    }
+
+    const user = await getUserByUsername(session.username);
     if (!user) {
-      return res.status(401).json({ error: 'Authentication required' });
+      activeTokens.delete(token);
+      return res.status(401).json({ error: 'Unauthorized: User account not found' });
     }
+
     if (!user.isAdmin) {
-      return res.status(403).json({ error: 'Developer / Admin access required' });
+      return res.status(403).json({ error: 'Forbidden: Developer / Admin access required' });
     }
+
     req.adminUser = user;
     next();
   } catch (err) {
-    console.error('requireAdmin error:', err);
+    console.error('requireAdmin error:', err.message);
     return res.status(500).json({ error: 'Authorization check failed' });
   }
 }
@@ -118,7 +133,7 @@ router.post('/admin/login', async (req, res) => {
       user: { id: user.id, username: user.username, isAdmin: true }
     });
   } catch (err) {
-    console.error('Admin login error:', err);
+    console.error('Admin login error:', err.message);
     return res.status(500).json({ error: 'Admin authentication failed' });
   }
 });
@@ -130,7 +145,7 @@ router.post('/admin/verify-passkey', async (req, res) => {
   try {
     const user = await getSessionUser(req);
     if (!user) {
-      return res.status(401).json({ error: 'Please log in first' });
+      return res.status(401).json({ error: 'Unauthorized: Valid user session required' });
     }
 
     if (!passkey || passkey.trim() !== MASTER_DEV_KEY) {
@@ -145,7 +160,7 @@ router.post('/admin/verify-passkey', async (req, res) => {
       user: { ...user, isAdmin: true }
     });
   } catch (err) {
-    console.error('Verify passkey error:', err);
+    console.error('Verify passkey error:', err.message);
     return res.status(500).json({ error: 'Failed to verify passkey' });
   }
 });
@@ -164,7 +179,7 @@ router.get('/admin/stats', requireAdmin, async (req, res) => {
       }
     });
   } catch (err) {
-    console.error('Admin stats error:', err);
+    console.error('Admin stats error:', err.message);
     return res.status(500).json({ error: 'Failed to retrieve system statistics' });
   }
 });
@@ -175,7 +190,7 @@ router.get('/admin/rooms', requireAdmin, async (req, res) => {
     const rooms = await getAllRooms();
     return res.json({ success: true, rooms });
   } catch (err) {
-    console.error('Admin rooms error:', err);
+    console.error('Admin rooms error:', err.message);
     return res.status(500).json({ error: 'Failed to retrieve rooms' });
   }
 });
@@ -187,7 +202,7 @@ router.get('/admin/rooms/:room/messages', requireAdmin, async (req, res) => {
     const messages = await getMessages(room);
     return res.json({ success: true, room, messages });
   } catch (err) {
-    console.error('Admin inspect room messages error:', err);
+    console.error('Admin inspect room messages error:', err.message);
     return res.status(500).json({ error: 'Failed to load messages for room' });
   }
 });
@@ -198,7 +213,7 @@ router.get('/admin/users', requireAdmin, async (req, res) => {
     const users = await getAllUsers();
     return res.json({ success: true, users });
   } catch (err) {
-    console.error('Admin get users error:', err);
+    console.error('Admin get users error:', err.message);
     return res.status(500).json({ error: 'Failed to retrieve users' });
   }
 });
@@ -220,7 +235,7 @@ router.delete('/admin/users/:id', requireAdmin, async (req, res) => {
       message: `User account "${username || id}" was permanently deleted.`
     });
   } catch (err) {
-    console.error('Admin delete user error:', err);
+    console.error('Admin delete user error:', err.message);
     return res.status(500).json({ error: 'Failed to delete user account' });
   }
 });
@@ -232,7 +247,7 @@ router.delete('/admin/rooms/:room', requireAdmin, async (req, res) => {
     const deleted = await deleteRoom(room);
     return res.json({ success: true, message: `Deleted ${deleted} messages from room ${room}` });
   } catch (err) {
-    console.error('Admin delete room error:', err);
+    console.error('Admin delete room error:', err.message);
     return res.status(500).json({ error: 'Failed to delete room messages' });
   }
 });
@@ -252,7 +267,7 @@ async function handleClearOldMessages(req, res) {
       message: `Successfully cleared ${deletedCount} message(s) older than 30 days.`
     });
   } catch (err) {
-    console.error('Admin clear old messages error:', err);
+    console.error('Admin clear old messages error:', err.message);
     return res.status(500).json({ error: 'Failed to execute 30-day message cleanup' });
   }
 }
@@ -269,7 +284,7 @@ router.post('/admin/clean-encrypted', requireAdmin, async (req, res) => {
       message: 'All historical encrypted messages have been decrypted and normalized to plain text.'
     });
   } catch (err) {
-    console.error('Admin clean encrypted error:', err);
+    console.error('Admin clean encrypted error:', err.message);
     return res.status(500).json({ error: 'Failed to clean encrypted messages' });
   }
 });
