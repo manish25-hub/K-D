@@ -76,35 +76,69 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // ── Recent Apps / Task Switcher Privacy Screen Shield Hook ──
+  // ── Triple-Hook Privacy Shield Controller with Fast CSS Fallback Cloak ──
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        // App is minimized, user swiped to home, or switched to task-switcher:
-        // Immediately mask screen with K-Drama landing portal for OS snapshot
-        setIsPrivacyShieldActive(true);
-      } else if (document.visibilityState === 'visible') {
-        // User restored the app: seamlessly restore ongoing active session
-        setIsPrivacyShieldActive(false);
-      }
-    };
-
-    const handlePageHide = () => {
+    // Synchronous Fast CSS Cloak + React State trigger
+    const activateCloak = () => {
+      // 1. FAST CSS FALLBACK CLOAK: Instant body class toggle (0ms paint before OS snapshot)
+      document.body.classList.add('privacy-cloaked');
+      // 2. FORCEFUL SHIELD ACTION: Toggle React state flag to drop chat layout out of DOM
       setIsPrivacyShieldActive(true);
     };
 
-    const handlePageShow = () => {
+    const deactivateCloak = () => {
+      // RESUME HOOK: Cleanly restore chat components and active room session
+      document.body.classList.remove('privacy-cloaked');
       setIsPrivacyShieldActive(false);
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', handlePageHide);
-    window.addEventListener('pageshow', handlePageShow);
+    // Global event listeners
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        activateCloak();
+      } else if (document.visibilityState === 'visible') {
+        deactivateCloak();
+      }
+    };
+
+    const handleBlur = () => {
+      activateCloak();
+    };
+
+    const handleFocus = () => {
+      deactivateCloak();
+    };
+
+    const handlePageHide = () => {
+      activateCloak();
+    };
+
+    const handlePageShow = () => {
+      deactivateCloak();
+    };
+
+    const handleBeforeUnload = () => {
+      activateCloak();
+    };
+
+    // Capture phase listeners so hooks fire at the earliest sub-millisecond
+    document.addEventListener('visibilitychange', handleVisibilityChange, true);
+    window.addEventListener('blur', handleBlur, true);
+    window.addEventListener('pagehide', handlePageHide, true);
+    window.addEventListener('beforeunload', handleBeforeUnload, true);
+
+    window.addEventListener('focus', handleFocus, true);
+    window.addEventListener('pageshow', handlePageShow, true);
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', handlePageHide);
-      window.removeEventListener('pageshow', handlePageShow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange, true);
+      window.removeEventListener('blur', handleBlur, true);
+      window.removeEventListener('pagehide', handlePageHide, true);
+      window.removeEventListener('beforeunload', handleBeforeUnload, true);
+
+      window.removeEventListener('focus', handleFocus, true);
+      window.removeEventListener('pageshow', handlePageShow, true);
+      document.body.classList.remove('privacy-cloaked');
     };
   }, []);
 
@@ -289,9 +323,17 @@ export default function App() {
 
   let lastDividerDate = '';
 
-  // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
-  if (!isAdminView && !isUnlocked) {
-    return <KDramaPortal onUnlockChat={() => setIsUnlocked(true)} />;
+  // ── Forceful Shield Action: Drop chat layout out of DOM and mount fake K-Drama portal ──
+  if (isPrivacyShieldActive || (!isAdminView && !isUnlocked)) {
+    return (
+      <KDramaPortal
+        onUnlockChat={() => {
+          setIsPrivacyShieldActive(false);
+          setIsUnlocked(true);
+        }}
+        isShieldMode={isPrivacyShieldActive}
+      />
+    );
   }
 
   if (!authChecked) {
@@ -337,16 +379,7 @@ export default function App() {
 
   // ── Regular chat sign in flow ──
   if (!isAuthenticated) {
-    return (
-      <>
-        {isPrivacyShieldActive && (
-          <div className="fixed inset-0 z-[99999] bg-[#070b12] w-screen h-screen overflow-hidden">
-            <KDramaPortal onUnlockChat={() => setIsPrivacyShieldActive(false)} isShieldMode={true} />
-          </div>
-        )}
-        <AuthModal initialRoom={room} onAuth={handleAuth} />
-      </>
-    );
+    return <AuthModal initialRoom={room} onAuth={handleAuth} />;
   }
 
   return (
@@ -356,13 +389,6 @@ export default function App() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Recent Apps / Task Switcher Privacy Screen Shield */}
-      {isPrivacyShieldActive && (
-        <div className="fixed inset-0 z-[99999] bg-[#070b12] w-screen h-screen overflow-hidden">
-          <KDramaPortal onUnlockChat={() => setIsPrivacyShieldActive(false)} isShieldMode={true} />
-        </div>
-      )}
-
       {/* Drag & Drop overlay */}
       {isDragging && (
         <div className="fixed inset-0 z-50 bg-[#00a884]/20 backdrop-blur-xs border-4 border-dashed border-[#00a884] flex flex-col items-center justify-center pointer-events-none p-4 text-center">
