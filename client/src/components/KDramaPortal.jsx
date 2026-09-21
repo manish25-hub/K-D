@@ -30,8 +30,8 @@ const DRAMA_DATA = [
     quality: '4K ULTRA HD',
     synopsis: 'Hundreds of cash-strapped players accept a mysterious invitation to compete in deadly children\'s games for a 45.6 billion-won prize.',
     cast: 'Lee Jung-jae, Park Hae-soo, Wi Ha-joon, HoYeon Jung',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/576/1440521.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/551/1377828.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/9Rj8l6gElLpRL7Kj17iZhrT5Zuw.jpg',
+    backdrop: 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=1200&auto=format&fit=crop&q=80'
   },
   {
     id: 'crash-landing-on-you',
@@ -46,8 +46,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'A paragliding mishap drops a South Korean heiress into North Korea—and into the life of an army officer who decides to help her hide.',
     cast: 'Hyun Bin, Son Ye-jin, Seo Ji-hye, Kim Jung-hyun',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/235/588087.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/219/548119.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/ogv0eTxwCVcrfKYsl2GKH4hNHJL.jpg',
+    backdrop: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1200&auto=format&fit=crop&q=80'
   },
   {
     id: 'the-glory',
@@ -62,8 +62,8 @@ const DRAMA_DATA = [
     quality: '4K ULTRA HD',
     synopsis: 'Years after surviving horrific high school abuse, a woman methodically executes an elaborate revenge scheme against her tormentors.',
     cast: 'Song Hye-kyo, Lee Do-hyun, Lim Ji-yeon, Jung Sung-il',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/433/1084564.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/438/1095443.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/uS2dQ7ukij2ifLwjMBzTjqEDg2x.jpg',
+    backdrop: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1200&auto=format&fit=crop&q=80'
   },
   {
     id: 'goblin',
@@ -78,8 +78,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'An immortal 939-year-old goblin searches for his human bride to break his immortality curse, living with an amnesiac grim reaper.',
     cast: 'Gong Yoo, Kim Go-eun, Lee Dong-wook, Yoo In-na',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/532/1330901.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/532/1330901.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/sPkxHNw5BFvuCFGWw825TS7n6X3.jpg',
+    backdrop: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=1200&auto=format&fit=crop&q=80'
   },
   {
     id: 'queen-of-tears',
@@ -401,7 +401,7 @@ export function KDramaPortal({ onUnlockChat, isShieldMode = false }) {
       const query = searchQuery.trim();
 
       // Check for exact secret passphrase trapdoor
-      if (query.toLowerCase() === 'unlock-kd-chat') {
+      if (query.toLowerCase() === 'unlock') {
         onUnlockChat();
         return;
       }
@@ -417,7 +417,7 @@ export function KDramaPortal({ onUnlockChat, isShieldMode = false }) {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const query = searchQuery.trim();
-    if (query.toLowerCase() === 'unlock-kd-chat') {
+    if (query.toLowerCase() === 'unlock') {
       onUnlockChat();
       return;
     }
@@ -434,7 +434,7 @@ export function KDramaPortal({ onUnlockChat, isShieldMode = false }) {
   };
 
   // Filter dramas based on genre and search query (excluding secret passphrase)
-  const isSecretQuery = searchQuery.trim().toLowerCase() === 'unlock-kd-chat';
+  const isSecretQuery = searchQuery.trim().toLowerCase() === 'unlock';
   const filteredDramas = DRAMA_DATA.filter(drama => {
     const matchesGenre = selectedGenre === 'all' || drama.genre === selectedGenre;
     if (isSecretQuery) return matchesGenre;
