@@ -94,8 +94,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'The queen of department stores and the prince of supermarkets weather a marital crisis until love miraculously begins to bloom again.',
     cast: 'Kim Soo-hyun, Kim Ji-won, Park Sung-hoon, Kwak Dong-yeon',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/507/1269260.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/507/1269260.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/7ZXLZ3KYL3IVvsSHBZaHjcNQzNU.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/7ZXLZ3KYL3IVvsSHBZaHjcNQzNU.jpg'
   },
   {
     id: 'vincenzo',
@@ -110,8 +110,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'During a visit to his homeland, a Korean-Italian mafia lawyer gives an unrivaled conglomerate a taste of its own medicine with vigilante justice.',
     cast: 'Song Joong-ki, Jeon Yeo-been, Ok Taec-yeon, Kim Yeo-jin',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/481/1202670.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/324/810288.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/dvXJgEDQXhL9Ouot2WkBHpQiHGd.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/dvXJgEDQXhL9Ouot2WkBHpQiHGd.jpg'
   },
   {
     id: 'all-of-us-are-dead',
@@ -126,8 +126,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'A high school becomes ground zero for a zombie virus outbreak. Trapped students must fight their way out or become infected.',
     cast: 'Park Ji-hu, Yoon Chan-young, Cho Yi-hyun, Lomon',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/394/985544.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/394/985544.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/pTEFqAjLd5YTsMD6NSUxV6Dq7A6.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/pTEFqAjLd5YTsMD6NSUxV6Dq7A6.jpg'
   },
   {
     id: 'business-proposal',
@@ -142,8 +142,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'In disguise as her wealthy friend on a blind date, an ordinary food researcher discovers her date is actually the CEO of her company.',
     cast: 'Ahn Hyo-seop, Kim Se-jeong, Kim Min-gue, Seol In-ah',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/394/986401.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/394/986401.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/iLh7L8ZuvgdxFaM9sImyv2iKYLe.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/iLh7L8ZuvgdxFaM9sImyv2iKYLe.jpg'
   },
   {
     id: 'descendants-of-the-sun',
@@ -158,8 +158,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'A soldier belonging to the Special Forces falls in love with a beautiful surgeon stationed in a fictional war-torn country.',
     cast: 'Song Joong-ki, Song Hye-kyo, Jin Goo, Kim Ji-won',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/46/115575.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/46/115575.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/oHqYrPAsIiTD5m4DuxumV4er8BU.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/oHqYrPAsIiTD5m4DuxumV4er8BU.jpg'
   },
   {
     id: 'extraordinary-attorney-woo',
@@ -174,8 +174,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'A brilliant young lawyer with autism spectrum disorder navigates complex courtroom challenges and human connection at a premier law firm.',
     cast: 'Park Eun-bin, Kang Tae-oh, Kang Ki-young, Jeon Bae-soo',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/414/1035908.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/414/1035908.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/zuNOQVI4rEaqwknrfQUVKtlKE2C.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/zuNOQVI4rEaqwknrfQUVKtlKE2C.jpg'
   },
   {
     id: 'itaewon-class',
@@ -190,8 +190,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'An ex-con and his loyal misfit friends strive to turn their ambitious pub in bustling Itaewon into the top food conglomerate in Korea.',
     cast: 'Park Seo-joon, Kim Da-mi, Yoo Jae-myung, Kwon Nara',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/236/591651.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/236/591651.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/qg7q0piY0fTt2enlIRHwKKRwNjS.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/qg7q0piY0fTt2enlIRHwKKRwNjS.jpg'
   },
   {
     id: 'sweet-home',
@@ -206,8 +206,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'As humans transform into monstrous beings reflecting their deepest desires, residents of an apartment complex fight desperately for survival.',
     cast: 'Song Kang, Lee Jin-wook, Lee Si-young, Lee Do-hyun',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/285/712969.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/285/712969.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/5van3ktOTqWr5lcixh5aR8NlqqW.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/5van3ktOTqWr5lcixh5aR8NlqqW.jpg'
   },
   {
     id: 'lovely-runner',
@@ -222,8 +222,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'Devastated by the untimely death of her idol Ryu Sun-jae, a passionate fan travels back 15 years in time to save him from his tragic fate.',
     cast: 'Byeon Woo-seok, Kim Hye-yoon, Song Geon-hee, Lee Seung-hyub',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/510/1276542.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/510/1276542.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/wysp5AcY9JpLjje5NunKYw7Mrtc.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/wysp5AcY9JpLjje5NunKYw7Mrtc.jpg'
   },
   {
     id: 'alchemy-of-souls',
@@ -238,8 +238,8 @@ const DRAMA_DATA = [
     quality: '4K',
     synopsis: 'In a fictional country, an elite assassin\'s soul is accidentally trapped inside a blind woman\'s body as noble mages navigate twisted destinies.',
     cast: 'Lee Jae-wook, Jung So-min, Go Youn-jung, Hwang Min-hyun',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/609/1523773.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/609/1523773.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/gvOZN1NlAoL8iz9ghpES1zWA3w3.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/gvOZN1NlAoL8iz9ghpES1zWA3w3.jpg'
   },
   {
     id: 'twenty-five-twenty-one',
@@ -254,8 +254,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'In an era of economic crisis, an ambitious teen fencer and a resilient young man pursue dreams and love amidst life\'s unexpected challenges.',
     cast: 'Kim Tae-ri, Nam Joo-hyuk, Bona, Choi Hyun-wook',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/390/977086.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/390/977086.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/gHozOomiA24DvlgNfjkYCB5NBiO.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/gHozOomiA24DvlgNfjkYCB5NBiO.jpg'
   },
   {
     id: 'hospital-playlist',
@@ -270,8 +270,8 @@ const DRAMA_DATA = [
     quality: 'HD',
     synopsis: 'Five doctors who have been best friends since medical school in 1999 share a heartwarming bond of medicine, surgery, and band music.',
     cast: 'Jo Jung-suk, Yoo Yeon-seok, Jung Kyung-ho, Kim Dae-myung, Jeon Mi-do',
-    image: 'https://static.tvmaze.com/uploads/images/original_untouched/323/807792.jpg',
-    backdrop: 'https://static.tvmaze.com/uploads/images/original_untouched/323/807792.jpg'
+    image: 'https://image.tmdb.org/t/p/w780/8MSjQkH2FrG0t4l84L5HmiSFrS7.jpg',
+    backdrop: 'https://image.tmdb.org/t/p/w780/8MSjQkH2FrG0t4l84L5HmiSFrS7.jpg'
   }
 ];
 
