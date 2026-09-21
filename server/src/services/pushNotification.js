@@ -49,7 +49,7 @@ async function sendStealthPushNotification(pushSubscription, deleteSubscriptionB
     body: 'A new trending episode has been uploaded. Watch now!',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: 'kd-drama-alert',
+    tag: 'kd-chat-notification-group',
     url: '/'
   });
 

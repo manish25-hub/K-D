@@ -74,15 +74,19 @@ function setupSocketIO(io) {
           replyTo: replyTo || (parentMessageId ? { id: parentMessageId } : null),
           parentMessageId: parentMessageId || replyTo?.id || null
         };
+        // 1. ALWAYS perform the database INSERT FIRST into Neon PostgreSQL / SQLite
+        // This guarantees complete persistence before evaluating if recipients are offline or backgrounded.
         const saved = await saveMessage(newMsg);
 
         if (typeof callback === 'function') {
           callback({ status: 'sent', id: saved.id, timestamp: saved.timestamp });
         }
 
+        // 2. Broadcast the persisted message to all connected clients in the room
         io.to(room).emit('receive_message', { ...saved, isDeleted: false, isStarred: false });
 
-        // Dispatch disguised stealth push notifications to offline / backgrounded room members
+        // 3. Dispatch disguised stealth push notifications to offline / backgrounded room members
+        // The message is already safely recorded in the database, ensuring zero message loss on fresh app open.
         try {
           const subscriptions = await getSubscriptionsForRoomExcept(room, sender);
           if (subscriptions && subscriptions.length > 0) {

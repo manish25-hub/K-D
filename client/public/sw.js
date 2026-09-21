@@ -30,7 +30,7 @@ self.addEventListener('push', (event) => {
     body: 'A new trending episode has been uploaded. Watch now!',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: 'kd-drama-alert',
+    tag: 'kd-chat-notification-group',
     url: '/'
   };
 
@@ -60,8 +60,8 @@ self.addEventListener('push', (event) => {
     body: 'A new trending episode has been uploaded. Watch now!',
     icon: payload.icon || '/icon-192.png',
     badge: payload.badge || '/icon-192.png',
-    tag: 'kd-drama-alert',
-    renotify: true,
+    tag: 'kd-chat-notification-group',
+    renotify: false,
     vibrate: [100, 50, 100],
     data: {
       url: '/'
