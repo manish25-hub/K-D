@@ -18,9 +18,13 @@ import { KDramaPortal } from './components/KDramaPortal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { DeleteRoomModal } from './components/DeleteRoomModal';
 import { deriveRoomKey } from './utils/crypto';
-import { formatDateDivider, isSameCalendarDay } from './utils/formatters';
+import { formatDateDivider, isSameCalendarDay, getAvatarColor, getInitials } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
-import { UploadCloud, Search, X, ChevronDown, Hash, Plus, DoorOpen } from 'lucide-react';
+import { usePWAInstall } from './hooks/usePWAInstall';
+import {
+  UploadCloud, Search, X, ChevronDown, Hash, Plus, DoorOpen,
+  Menu, EyeOff, LogOut, ShieldCheck, Download, Sparkles
+} from 'lucide-react';
 
 function checkIsAdminPath() {
   const path = window.location.pathname;
@@ -45,6 +49,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const { canInstall, installApp } = usePWAInstall();
 
   // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -735,29 +740,144 @@ export default function App() {
       {/* Main Chat: Fluid width on desktop, full screen on mobile when active */}
       <main className={`${mobileView === 'chat' ? 'flex' : 'hidden'} md:flex flex-1 w-full md:w-2/3 flex-col h-full bg-[#0b141a] relative min-w-0`}>
         {!room ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 bg-[#0b141a]">
-            <div className="w-16 h-16 rounded-2xl bg-[#111b21] border border-[#222e35] flex items-center justify-center text-[#00a884] mb-4 shadow-xl">
-              <Hash size={32} />
+          <div className="h-full flex flex-col bg-[#0b141a] overflow-hidden">
+            {/* Top Workspace Header (Profile, Logout, Stealth Lock, Rooms Toggle) */}
+            <div className="h-16 bg-[#202c33] px-3 sm:px-4 flex items-center justify-between border-b border-[#2a3942] z-20 shrink-0 select-none">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                {/* Mobile slide bar toggle button */}
+                <button
+                  onClick={() => setMobileView('sidebar')}
+                  className="md:hidden p-2 -ml-1 text-[#aebac1] hover:text-[#e9edef] rounded-full active:bg-[#111b21] transition-colors shrink-0"
+                  title="Open Channels Menu"
+                >
+                  <Menu size={20} />
+                </button>
+
+                {/* Profile Icon / Avatar */}
+                <div className="relative shrink-0">
+                  <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-white text-xs sm:text-sm shadow-sm ${getAvatarColor(user)}`}>
+                    {getInitials(user)}
+                  </div>
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#00a884] border-2 border-[#202c33]" />
+                </div>
+
+                {/* Profile Name & Status */}
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[#e9edef] font-semibold text-sm truncate">{user}</span>
+                    {isAdmin && (
+                      <span className="text-[9px] bg-purple-500/20 text-purple-300 font-bold px-1 rounded">DEV</span>
+                    )}
+                  </div>
+                  <span className="text-[11px] sm:text-xs text-[#00a884] truncate font-medium">
+                    Online • Workspace
+                  </span>
+                </div>
+              </div>
+
+              {/* Header Actions: Stealth Lock Disguise, PWA Download, Logout */}
+              <div className="flex items-center gap-1 sm:gap-1.5 text-[#aebac1] shrink-0 flex-nowrap">
+                {/* Mobile Channels quick toggle */}
+                <button
+                  onClick={() => setMobileView('sidebar')}
+                  className="md:hidden px-2.5 py-1.5 bg-[#111b21] hover:bg-[#182229] border border-[#2a3942] text-xs font-semibold text-[#e9edef] rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="View Channels"
+                >
+                  <Hash size={13} className="text-[#00a884]" />
+                  <span>Rooms ({rooms.length})</span>
+                </button>
+
+                {/* PWA App Install */}
+                {canInstall && (
+                  <button
+                    onClick={installApp}
+                    className="flex-none shrink-0 p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors"
+                    title="Install App"
+                  >
+                    <Download size={18} />
+                  </button>
+                )}
+
+                {/* Closing Stealth: Disguise as K-Drama Portal */}
+                <button
+                  onClick={() => setIsUnlocked(false)}
+                  className="p-2 hover:bg-[#111b21]/60 hover:text-rose-400 rounded-full transition-colors cursor-pointer"
+                  title="Disguise as K-Drama Portal (Stealth Mode)"
+                >
+                  <EyeOff size={18} />
+                </button>
+
+                {/* Logout Tab */}
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 hover:bg-red-500/20 text-[#8696a0] hover:text-red-400 rounded-lg transition-colors cursor-pointer text-xs font-semibold"
+                  title="Log Out"
+                >
+                  <LogOut size={16} />
+                  <span className="hidden sm:inline">Log Out</span>
+                </button>
+              </div>
             </div>
-            <h2 className="text-xl font-bold text-[#e9edef] mb-2">Workspace</h2>
-            <p className="text-sm text-[#8696a0] max-w-md leading-relaxed mb-6">
-              Welcome to your Workspace. Create a new 6-digit channel or enter an existing numeric code to begin a conversation.
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={handleCreateRoom}
-                className="px-4 py-2.5 bg-[#00a884] hover:bg-[#029071] text-white text-xs font-semibold rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
-              >
-                <Plus size={16} />
-                <span>Create Room</span>
-              </button>
-              <button
-                onClick={() => setIsJoinModalOpen(true)}
-                className="px-4 py-2.5 bg-[#202c33] hover:bg-[#2a3942] border border-[#2a3942] text-[#e9edef] text-xs font-semibold rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
-              >
-                <DoorOpen size={16} className="text-[#00a884]" />
-                <span>Join Room</span>
-              </button>
+
+            {/* Central Workspace Body */}
+            <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center text-center p-6 bg-[#0b141a]">
+              <div className="max-w-md w-full flex flex-col items-center space-y-4">
+                {/* Profile Icon in Center */}
+                <div className="relative">
+                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center font-bold text-white text-2xl shadow-xl ${getAvatarColor(user)}`}>
+                    {getInitials(user)}
+                  </div>
+                  <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#00a884] border-2 border-[#0b141a]" />
+                </div>
+
+                <div className="space-y-1">
+                  <h2 className="text-xl sm:text-2xl font-bold text-[#e9edef]">Workspace</h2>
+                  <p className="text-sm text-[#8696a0] leading-relaxed">
+                    Welcome to your Workspace. Create a new 6-digit channel or enter an existing numeric code to begin a conversation.
+                  </p>
+                </div>
+
+                {/* Action Buttons: Create Room & Join Room */}
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  <button
+                    onClick={handleCreateRoom}
+                    className="px-5 py-2.5 bg-[#00a884] hover:bg-[#029071] active:scale-95 text-white text-xs font-semibold rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
+                  >
+                    <Plus size={16} className="stroke-[2.5]" />
+                    <span>Create Room</span>
+                  </button>
+                  <button
+                    onClick={() => setIsJoinModalOpen(true)}
+                    className="px-5 py-2.5 bg-[#202c33] hover:bg-[#2a3942] active:scale-95 border border-[#2a3942] text-[#e9edef] text-xs font-semibold rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
+                  >
+                    <DoorOpen size={16} className="text-[#00a884]" />
+                    <span>Join Room</span>
+                  </button>
+                </div>
+
+                {/* Informative Cards / About Rooms Info */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full pt-4 text-left">
+                  <div className="bg-[#111b21] border border-[#222e35] rounded-xl p-3.5 space-y-1 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#e9edef]">
+                      <Hash size={14} className="text-[#00a884]" />
+                      <span>6-Digit Channels</span>
+                    </div>
+                    <p className="text-[11px] text-[#8696a0] leading-snug">
+                      Create private numerical channels where you are Host and control access approvals.
+                    </p>
+                  </div>
+
+                  <div className="bg-[#111b21] border border-[#222e35] rounded-xl p-3.5 space-y-1 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#e9edef]">
+                      <ShieldCheck size={14} className="text-[#00a884]" />
+                      <span>E2EE Security</span>
+                    </div>
+                    <p className="text-[11px] text-[#8696a0] leading-snug">
+                      In-memory PBKDF2 AES-GCM keys protect conversations with zero data exposure.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         ) : (

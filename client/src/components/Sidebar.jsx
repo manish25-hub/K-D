@@ -75,6 +75,15 @@ export function Sidebar({
           >
             <LogOut size={16} />
           </button>
+          {onSelectChat && (
+            <button
+              onClick={onSelectChat}
+              className="md:hidden p-2 text-[#8696a0] hover:text-[#e9edef] hover:bg-[#2a3942] rounded-full transition-colors cursor-pointer"
+              title="Close Menu"
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -142,9 +151,47 @@ export function Sidebar({
         </div>
 
         {rooms.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-[#8696a0] space-y-2">
-            <p>No active rooms yet.</p>
-            <p className="text-[11px]">Click <strong>Create Room</strong> to generate your first 6-digit channel or <strong>Join Room</strong> to knock on an existing room.</p>
+          <div className="px-2 py-3 space-y-3">
+            <div className="bg-[#182229] border border-[#222e35] rounded-xl p-3.5 space-y-2 text-left shadow-sm">
+              <div className="flex items-center gap-1.5 text-[#e9edef] font-semibold text-xs">
+                <Hash size={14} className="text-[#00a884]" />
+                <span>About 6-Digit Rooms</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[#8696a0]">
+                Welcome to your Workspace! As a new member, here is how channels work:
+              </p>
+              <div className="space-y-1.5 text-[11px] text-[#8696a0]">
+                <div className="flex items-start gap-1.5">
+                  <span className="text-[#00a884] font-bold">•</span>
+                  <span><strong>Create:</strong> Generates a private 6-digit channel. You are Host and approve new entries.</span>
+                </div>
+                <div className="flex items-start gap-1.5">
+                  <span className="text-[#00a884] font-bold">•</span>
+                  <span><strong>Join:</strong> Enter a 6-digit numeric code to knock. The host approves you in real time.</span>
+                </div>
+                <div className="flex items-start gap-1.5">
+                  <span className="text-[#00a884] font-bold">•</span>
+                  <span><strong>Isolation:</strong> You will only see messages sent after you join the room.</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                onClick={onCreateRoom}
+                className="w-full py-2 px-3 bg-[#00a884] hover:bg-[#029071] active:scale-95 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer"
+              >
+                <Plus size={14} className="stroke-[2.5]" />
+                <span>Create Channel</span>
+              </button>
+              <button
+                onClick={onOpenJoinModal}
+                className="w-full py-2 px-3 bg-[#202c33] hover:bg-[#2a3942] active:scale-95 text-[#e9edef] border border-[#2a3942] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <DoorOpen size={14} className="text-[#00a884]" />
+                <span>Join with Code</span>
+              </button>
+            </div>
           </div>
         ) : (
           rooms.map((r) => {
