@@ -219,16 +219,13 @@ function tryDecryptLegacy(text, iv, room) {
     const authTag = cipherBuf.subarray(cipherBuf.length - 16);
     const data = cipherBuf.subarray(0, cipherBuf.length - 16);
 
-    const rm = (room || 'friends-chat').trim();
+    const rm = (room || '').trim();
+    if (!rm) return null;
     const candidates = [
       { pass: rm.toLowerCase(), salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
       { pass: rm, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: 'friends-chat', salt: 'kd-room-e2ee-salt-v1:friends-chat' },
-      { pass: rm.toLowerCase(), salt: 'kd-room-e2ee-salt-v1:general' },
       { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:friends-chat' },
-      { pass: 'master-25', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: 'general', salt: 'kd-room-e2ee-salt-v1:general' }
+      { pass: 'master-25', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() }
     ];
 
     for (const c of candidates) {
@@ -1223,23 +1220,49 @@ async function getPendingKnocksForHost(hostUsername) {
 }
 
 /**
- * Retrieves chat history for a room, honoring join-time isolation for new members.
- * Non-host members only see messages sent after their approved join timestamp.
+ * Validates whether a user has authorized access to a room.
+ * Access is granted if the user is an admin, the room host, or an approved member.
+ */
+async function canUserAccessRoom(roomCode, username) {
+  if (!roomCode || !username) return false;
+  const userRec = await getUserByUsername(username);
+  if (userRec && userRec.isAdmin) return true;
+
+  const roomRecord = await getRoomByCode(roomCode);
+  if (!roomRecord) return false;
+
+  if (roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === username.toLowerCase()) {
+    return true;
+  }
+
+  const membership = await getUserMembership(roomCode, username);
+  return Boolean(membership && membership.status === 'approved');
+}
+
+/**
+ * Retrieves chat history for a room, honoring permission checks and join-time isolation.
+ * Verifies the user is the room Host, an Admin, or an approved member before querying.
+ * Non-host approved members only see messages sent after their approved join timestamp.
+ * Unauthorized or unapproved users receive an empty list [].
  */
 async function getMessagesForUser(room, username) {
-  if (!room) return [];
+  if (!room || !username) return [];
+
+  const roomRecord = await getRoomByCode(room);
+  if (!roomRecord) return [];
+
+  const userRec = await getUserByUsername(username);
+  const isAdmin = Boolean(userRec && userRec.isAdmin);
+  const isHost = Boolean(roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === username.toLowerCase());
 
   let memberCutoff = null;
-  if (username) {
-    const roomRecord = await getRoomByCode(room);
-    if (roomRecord) {
-      const isHost = roomRecord.hostUsername.toLowerCase() === username.toLowerCase();
-      if (!isHost) {
-        const mem = await getUserMembership(room, username);
-        if (mem && mem.status === 'approved' && mem.joinedAt) {
-          memberCutoff = mem.joinedAt;
-        }
-      }
+  if (!isAdmin && !isHost) {
+    const mem = await getUserMembership(room, username);
+    if (!mem || mem.status !== 'approved') {
+      return []; // Reject access: not an approved member!
+    }
+    if (mem.joinedAt) {
+      memberCutoff = mem.joinedAt;
     }
   }
 
@@ -1318,6 +1341,7 @@ module.exports = {
   saveMessage,
   getMessages,
   getMessagesForUser,
+  canUserAccessRoom,
   markMessagesAsRead,
   markMessageAsDelivered,
   softDeleteMessage,

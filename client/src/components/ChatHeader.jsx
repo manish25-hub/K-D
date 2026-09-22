@@ -46,15 +46,15 @@ export function ChatHeader({
         )}
 
         <div className="relative shrink-0">
-          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-semibold text-white text-xs sm:text-sm shadow-sm ${getAvatarColor(friendName || 'Friend')}`}>
-            {getInitials(friendName || 'Friend')}
+          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-semibold text-white text-xs sm:text-sm shadow-sm ${getAvatarColor(friendName || (room ? `Room ${room}` : 'Chat'))}`}>
+            {getInitials(friendName || (room ? `Room ${room}` : 'Chat'))}
           </div>
           {isFriendOnline && <span className="absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#00a884] border-2 border-[#202c33]" />}
         </div>
 
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-[#e9edef] font-medium text-sm truncate">{friendName || 'Your Friend'}</span>
+            <span className="text-[#e9edef] font-medium text-sm truncate">{friendName || (room ? `Room #${room}` : 'Chat')}</span>
             {room && (
               <span className="font-mono text-[11px] font-bold text-[#00a884] bg-[#111b21] px-1.5 py-0.2 rounded border border-[#2a3942] flex items-center gap-0.5">
                 <Hash size={11} />

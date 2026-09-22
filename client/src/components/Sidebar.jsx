@@ -144,7 +144,7 @@ export function Sidebar({
         {rooms.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-[#8696a0] space-y-2">
             <p>No active rooms yet.</p>
-            <p className="text-[11px]">Click <strong>Create Room</strong> to generate your first 6-digit channel or <strong>Join Room</strong> to knock on a friend's room.</p>
+            <p className="text-[11px]">Click <strong>Create Room</strong> to generate your first 6-digit channel or <strong>Join Room</strong> to knock on an existing room.</p>
           </div>
         ) : (
           rooms.map((r) => {

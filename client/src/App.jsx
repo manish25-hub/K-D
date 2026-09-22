@@ -36,7 +36,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
   const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
   const [userPassword, setUserPassword] = useState('');
-  const [room, setRoom] = useState(() => roomParam || localStorage.getItem('kd_room') || '');
+  const [room, setRoom] = useState(() => roomParam || '');
   const [rooms, setRooms] = useState([]);
   const [pendingKnocks, setPendingKnocks] = useState([]);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
@@ -148,7 +148,7 @@ export default function App() {
         if (data.success) {
           setRooms(data.rooms || []);
           setPendingKnocks(data.pendingKnocks || []);
-          if (Array.isArray(data.rooms) && data.rooms.length > 0) {
+          if (Array.isArray(data.rooms)) {
             setRoom((currentRoom) => {
               if (currentRoom && data.rooms.some((r) => r.code === currentRoom)) {
                 return currentRoom;
@@ -156,7 +156,7 @@ export default function App() {
               if (roomParam && data.rooms.some((r) => r.code === roomParam)) {
                 return roomParam;
               }
-              return data.rooms[0].code;
+              return '';
             });
           }
         }
@@ -308,6 +308,8 @@ export default function App() {
     setUserPassword(password || '');
     localStorage.setItem('kd_user', authUser.username);
     localStorage.setItem('kd_token', token);
+    localStorage.removeItem('kd_room');
+    setRoom('');
     setIsAuthenticated(true);
     setMobileView('chat');
   };
@@ -548,7 +550,7 @@ export default function App() {
 
   // Derived state
   const otherUsers = roomUsers.filter((u) => u.name !== user);
-  const activeFriendName = otherUsers.length > 0 ? otherUsers[0].name : 'Friend';
+  const activeFriendName = otherUsers.length > 0 ? otherUsers[0].name : (room ? `Room #${room}` : 'Workspace');
   const isFriendOnline = otherUsers.length > 0;
   const isFriendTyping = typingUsers.some((u) => u !== user);
   const starredMessages = messages.filter((m) => m.isStarred && !m.isDeleted);
@@ -737,9 +739,9 @@ export default function App() {
             <div className="w-16 h-16 rounded-2xl bg-[#111b21] border border-[#222e35] flex items-center justify-center text-[#00a884] mb-4 shadow-xl">
               <Hash size={32} />
             </div>
-            <h2 className="text-xl font-bold text-[#e9edef] mb-2">No Room Selected</h2>
-            <p className="text-xs text-[#8696a0] max-w-sm leading-relaxed mb-6">
-              Select a 6-digit channel from your left sidebar, create a new private room as Host, or join an existing room with a 6-digit code.
+            <h2 className="text-xl font-bold text-[#e9edef] mb-2">Workspace</h2>
+            <p className="text-sm text-[#8696a0] max-w-md leading-relaxed mb-6">
+              Welcome to your Workspace. Create a new 6-digit channel or enter an existing numeric code to begin a conversation.
             </p>
             <div className="flex items-center gap-3">
               <button

@@ -3,6 +3,7 @@ const {
   saveMessage,
   getMessages,
   getMessagesForUser,
+  canUserAccessRoom,
   markMessagesAsRead,
   markMessageAsDelivered,
   softDeleteMessage,
@@ -25,8 +26,27 @@ function setupSocketIO(io) {
 
     socket.on('join_room', async ({ room, user }) => {
       try {
-        currentRoom = room || 'general';
-        currentUser = user || 'Anonymous';
+        if (!room || !user) {
+          socket.emit('room_access_denied', { error: 'Room code and user credentials are required' });
+          return;
+        }
+
+        const cleanRoom = String(room).trim();
+        const cleanUser = String(user).trim();
+
+        // Validate that user is Host, Admin, or an approved room member
+        const hasAccess = await canUserAccessRoom(cleanRoom, cleanUser);
+        if (!hasAccess) {
+          socket.emit('room_access_denied', {
+            room: cleanRoom,
+            error: 'Access denied: You must be an approved member to enter this room.'
+          });
+          socket.emit('chat_history', []);
+          return;
+        }
+
+        currentRoom = cleanRoom;
+        currentUser = cleanUser;
         socket.join(currentRoom);
 
         // Store currentUser and currentRoom on the socket instance for fast lookup
@@ -57,6 +77,15 @@ function setupSocketIO(io) {
       try {
         const { id, room, sender, text, iv, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
         if (!room || !sender) return;
+
+        // Verify sender is authorized to post in this room
+        const hasAccess = await canUserAccessRoom(room, sender);
+        if (!hasAccess) {
+          if (typeof callback === 'function') {
+            callback({ error: 'Access denied: You are not an approved member of this room' });
+          }
+          return;
+        }
 
         let cleanText = text || '';
         // If an un-refreshed client tab sends encrypted ciphertext with iv, recover plain text on the fly!
