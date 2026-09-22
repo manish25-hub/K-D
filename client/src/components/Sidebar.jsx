@@ -1,63 +1,54 @@
 import React, { useState } from 'react';
-import { Users, Copy, Check, Share2, ShieldCheck, MessageSquare, LogOut, ChevronRight } from 'lucide-react';
-import { getAvatarColor, getInitials, formatTime } from '../utils/formatters';
+import {
+  Hash, Plus, LogIn, Crown, Trash2, Users, Check, X,
+  Share2, Copy, LogOut, ShieldCheck, DoorOpen, Bell
+} from 'lucide-react';
+import { getAvatarColor, getInitials } from '../utils/formatters';
 
 export function Sidebar({
   currentUser,
   isAdmin,
-  room,
-  onChangeRoom,
-  roomUsers,
-  lastMessage,
-  activeFriendName,
-  isFriendOnline,
+  rooms = [],
+  activeRoom,
+  onSelectRoom,
+  onCreateRoom,
+  onOpenJoinModal,
+  onDeleteActiveRoom,
+  pendingKnocks = [],
+  onApproveKnock,
+  onRejectKnock,
+  roomUsers = [],
   onLogout,
   onSelectChat
 }) {
   const [isCopied, setIsCopied] = useState(false);
-  const [isChangingRoom, setIsChangingRoom] = useState(false);
-  const [roomInput, setRoomInput] = useState(room);
 
-  const copyRoomLink = () => {
-    const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(room)}`;
+  const copyRoomInvite = () => {
+    if (!activeRoom) return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(activeRoom)}`;
     navigator.clipboard.writeText(url);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2500);
   };
 
-  const handleSaveRoom = (e) => {
-    e.preventDefault();
-    if (roomInput.trim()) {
-      onChangeRoom(roomInput.trim());
-      setIsChangingRoom(false);
-    }
-  };
-
-  const getLastMessageSnippet = () => {
-    if (!lastMessage) return 'No messages yet. Say hi!';
-    if (lastMessage.isDeleted) return '🚫 This message was deleted';
-    if (lastMessage.type === 'image') return '📷 Photo';
-    if (lastMessage.type === 'video') return '🎥 Video';
-    if (lastMessage.type === 'audio') return '🎤 Voice message';
-    const txt = lastMessage.text || '';
-    if (txt === '[Encrypted Message - Key Mismatch]' || (typeof txt === 'string' && !txt.includes(' ') && txt.length >= 28 && /^[A-Za-z0-9+/]+={0,2}$/.test(txt))) {
-      return '(Encrypted test message)';
-    }
-    return txt;
-  };
+  const currentRoomObj = rooms.find((r) => r.code === activeRoom);
+  const isHostOfActiveRoom = currentRoomObj ? currentRoomObj.isHost : false;
 
   return (
-    <aside className="w-full h-full bg-[#111b21] border-r border-[#222e35] flex flex-col shrink-0 select-none">
-      {/* Header */}
-      <div className="h-16 bg-[#202c33] px-3 sm:px-4 flex items-center justify-between border-b border-[#2a3942]">
-        <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-white text-sm shadow-sm ${getAvatarColor(currentUser)}`}>
-            {getInitials(currentUser)}
+    <aside className="w-full h-full bg-[#111b21] border-r border-[#222e35] flex flex-col shrink-0 select-none overflow-hidden">
+      {/* 1. Discord-Style User Console Header */}
+      <div className="h-16 bg-[#202c33] px-3.5 flex items-center justify-between border-b border-[#2a3942] shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="relative shrink-0">
+            <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-white text-xs shadow-sm ${getAvatarColor(currentUser)}`}>
+              {getInitials(currentUser)}
+            </div>
+            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#00a884] border-2 border-[#202c33]" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-semibold text-sm text-[#e9edef] truncate max-w-[130px]">{currentUser}</span>
-            <div className="flex items-center gap-1">
-              <span className="text-[10px] text-[#00a884] font-medium tracking-wide">K_D ROOM</span>
+          <div className="flex flex-col min-w-0">
+            <span className="font-semibold text-sm text-[#e9edef] truncate">{currentUser}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] text-[#00a884] font-medium tracking-wide">ONLINE</span>
               {isAdmin && (
                 <span className="text-[9px] bg-purple-500/20 text-purple-300 font-bold px-1 rounded">DEV</span>
               )}
@@ -66,136 +57,198 @@ export function Sidebar({
         </div>
 
         <div className="flex items-center gap-1">
-          <button
-            onClick={copyRoomLink}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all active:scale-95 ${
-              isCopied ? 'bg-[#00a884] text-white shadow-sm' : 'bg-[#2a3942] text-[#e9edef] hover:bg-[#32434e]'
-            }`}
-            title="Copy invite link"
-          >
-            {isCopied ? <Check size={14} /> : <Share2 size={14} />}
-            <span>{isCopied ? 'Copied!' : 'Invite'}</span>
-          </button>
-
+          {activeRoom && (
+            <button
+              onClick={copyRoomInvite}
+              className={`p-2 rounded-full transition-colors ${
+                isCopied ? 'bg-[#00a884] text-white' : 'text-[#8696a0] hover:text-[#e9edef] hover:bg-[#2a3942]'
+              }`}
+              title="Copy Room Link / Invite"
+            >
+              {isCopied ? <Check size={16} /> : <Share2 size={16} />}
+            </button>
+          )}
           <button
             onClick={onLogout}
-            className="p-2 hover:bg-red-500/20 text-[#8696a0] hover:text-red-400 rounded-full transition-colors"
+            className="p-2 hover:bg-red-500/20 text-[#8696a0] hover:text-red-400 rounded-full transition-colors cursor-pointer"
             title="Log Out"
           >
-            <LogOut size={17} />
+            <LogOut size={16} />
           </button>
         </div>
       </div>
 
-      {/* Room Badge */}
-      <div className="bg-[#182229] px-4 py-3 border-b border-[#222e35] flex items-center justify-between text-xs text-[#8696a0]">
-        <div className="flex items-center gap-2 truncate">
-          <MessageSquare size={14} className="text-[#00a884] shrink-0" />
-          <span className="truncate">Room: <strong className="text-[#e9edef] font-mono">{room}</strong></span>
+      {/* 2. Workspace Actions Panel */}
+      <div className="p-3 bg-[#182229] border-b border-[#222e35] flex items-center gap-2 shrink-0">
+        <button
+          onClick={onCreateRoom}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-[#00a884] hover:bg-[#029071] active:scale-[0.98] text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+          title="Create a new 6-digit room (You will be Host)"
+        >
+          <Plus size={15} className="stroke-[2.5]" />
+          <span>Create Room</span>
+        </button>
+
+        <button
+          onClick={onOpenJoinModal}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-[#202c33] hover:bg-[#2a3942] active:scale-[0.98] text-[#e9edef] border border-[#2a3942] rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+          title="Join a 6-digit room (Knock to Enter)"
+        >
+          <DoorOpen size={15} className="text-[#00a884]" />
+          <span>Join Room</span>
+        </button>
+      </div>
+
+      {/* 3. Real-Time Knock Requests Banner for Room Host */}
+      {pendingKnocks && pendingKnocks.length > 0 && (
+        <div className="bg-amber-500/10 border-b border-amber-500/30 p-2.5 space-y-2 shrink-0 animate-in fade-in duration-200">
+          <div className="flex items-center gap-1.5 text-amber-400 text-xs font-semibold">
+            <Bell size={14} className="animate-bounce" />
+            <span>Knock Request ({pendingKnocks.length})</span>
+          </div>
+          {pendingKnocks.map((k) => (
+            <div key={k.id} className="bg-[#111b21] p-2 rounded-lg border border-amber-500/20 text-xs flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="font-bold text-[#e9edef]">{k.requester}</span>
+                <span className="text-[#8696a0] block text-[10px]">wants to enter #{k.roomCode}</span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={() => onApproveKnock(k.roomCode, k.requester)}
+                  className="px-2 py-1 bg-[#00a884] hover:bg-[#029071] text-white text-[11px] font-bold rounded flex items-center gap-0.5 cursor-pointer"
+                  title="Approve & Grant Entry"
+                >
+                  <Check size={12} />
+                  <span>Allow</span>
+                </button>
+                <button
+                  onClick={() => onRejectKnock(k.roomCode, k.requester)}
+                  className="p-1 hover:bg-red-500/20 text-[#8696a0] hover:text-red-400 rounded cursor-pointer"
+                  title="Deny"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 4. Multi-Room Channel Navigation List */}
+      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
+        <div className="px-2 py-1.5 text-[10.5px] font-bold tracking-wider text-[#8696a0] uppercase flex items-center justify-between">
+          <span>Your 6-Digit Rooms ({rooms.length})</span>
+          <Hash size={13} />
         </div>
 
-        {isChangingRoom ? (
-          <form onSubmit={handleSaveRoom} className="flex items-center gap-1">
-            <input
-              type="text"
-              value={roomInput}
-              onChange={(e) => setRoomInput(e.target.value)}
-              className="bg-[#111b21] text-xs text-[#e9edef] px-2 py-0.5 rounded border border-[#00a884] w-24 focus:outline-none"
-              autoFocus
-            />
-            <button type="submit" className="text-[#00a884] font-semibold text-xs px-1">OK</button>
-          </form>
+        {rooms.length === 0 ? (
+          <div className="px-3 py-6 text-center text-xs text-[#8696a0] space-y-2">
+            <p>No active rooms yet.</p>
+            <p className="text-[11px]">Click <strong>Create Room</strong> to generate your first 6-digit channel or <strong>Join Room</strong> to knock on a friend's room.</p>
+          </div>
         ) : (
-          <button
-            onClick={() => setIsChangingRoom(true)}
-            className="text-[#00a884] hover:underline text-xs"
-          >
-            Change
-          </button>
+          rooms.map((r) => {
+            const isActive = r.code === activeRoom;
+            return (
+              <div
+                key={r.id || r.code}
+                onClick={() => {
+                  onSelectRoom(r.code);
+                  onSelectChat?.();
+                }}
+                className={`group flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                  isActive
+                    ? 'bg-[#202c33] text-[#e9edef] border-l-4 border-[#00a884] shadow-sm font-semibold'
+                    : 'text-[#8696a0] hover:bg-[#202c33]/50 hover:text-[#e9edef]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
+                    isActive ? 'bg-[#00a884] text-white' : 'bg-[#182229] text-[#8696a0] group-hover:text-[#e9edef]'
+                  }`}>
+                    #
+                  </div>
+                  <div className="flex flex-col min-w-0 leading-tight">
+                    <span className="text-sm font-mono tracking-wide truncate">
+                      {r.code}
+                    </span>
+                    <span className="text-[10px] text-[#8696a0] truncate">
+                      {r.name && r.name !== `Room ${r.code}` ? r.name : `${r.memberCount || 1} member${r.memberCount === 1 ? '' : 's'}`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {r.isHost ? (
+                    <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">
+                      <Crown size={11} />
+                      <span>Host</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-[#8696a0] bg-[#182229] px-1.5 py-0.5 rounded">
+                      Member
+                    </span>
+                  )}
+
+                  {/* Host Delete Capability */}
+                  {r.isHost && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteActiveRoom(r.code);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 text-[#8696a0] hover:text-red-400 rounded transition-all cursor-pointer"
+                      title="Permanently Delete Room (Host Only)"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {/* 5. Online In Active Room Participants */}
+        {activeRoom && (
+          <div className="pt-4 pb-2">
+            <div className="px-2 py-1 text-[10.5px] font-bold tracking-wider text-[#8696a0] uppercase flex items-center justify-between">
+              <span>Online in #{activeRoom} ({roomUsers.length})</span>
+              <Users size={13} />
+            </div>
+
+            <div className="space-y-0.5 mt-1 px-1">
+              {roomUsers.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded hover:bg-[#202c33]/40 text-xs text-[#e9edef]"
+                >
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 ${getAvatarColor(u.name)}`}>
+                    {getInitials(u.name)}
+                  </div>
+                  <span className="truncate flex-1 text-xs">{u.name}</span>
+                  {u.name === currentUser && (
+                    <span className="text-[9px] text-[#8696a0] bg-[#2a3942] px-1 py-0.2 rounded">You</span>
+                  )}
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00a884]" title="Online" />
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
 
-      {/* Chat Thread Item */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[#00a884] uppercase">
-          Active Chat
+      {/* 6. Footer Status */}
+      <div className="p-3 bg-[#0c1317] border-t border-[#222e35] flex items-center justify-between text-[11px] text-[#8696a0] shrink-0">
+        <div className="flex items-center gap-1.5">
+          <ShieldCheck size={14} className="text-[#00a884]" />
+          <span>E2EE Active</span>
         </div>
-
-        <div
-          onClick={onSelectChat}
-          className="flex items-center gap-3 px-4 py-3.5 bg-[#202c33]/70 hover:bg-[#202c33] active:bg-[#202c33] cursor-pointer transition-colors border-l-4 border-[#00a884]"
-        >
-          <div className="relative shrink-0">
-            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white shadow-sm ${getAvatarColor(activeFriendName || 'Friend')}`}>
-              {getInitials(activeFriendName || 'Friend')}
-            </div>
-            {isFriendOnline && (
-              <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[#00a884] border-2 border-[#111b21]" />
-            )}
-          </div>
-
-          <div className="flex-1 min-w-0 border-b border-[#222e35] pb-2">
-            <div className="flex justify-between items-baseline mb-1">
-              <h3 className="font-semibold text-sm text-[#e9edef] truncate">
-                {activeFriendName || 'Your Friend'}
-              </h3>
-              {lastMessage && (
-                <span className="text-[11px] text-[#8696a0] shrink-0">
-                  {formatTime(lastMessage.timestamp)}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-[#8696a0] truncate flex items-center justify-between">
-              <span className="truncate">{getLastMessageSnippet()}</span>
-              <ChevronRight size={14} className="text-[#8696a0] md:hidden shrink-0 ml-1" />
-            </p>
-          </div>
-        </div>
-
-        {/* Participants Section */}
-        <div className="mt-5">
-          <div className="px-4 py-2 text-[11px] font-semibold tracking-wider text-[#8696a0] uppercase flex items-center justify-between">
-            <span>Online In Room ({roomUsers.length})</span>
-            <Users size={14} />
-          </div>
-
-          <div className="space-y-1 px-3">
-            {roomUsers.map((u) => (
-              <div
-                key={u.id}
-                onClick={onSelectChat}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[#202c33]/40 active:bg-[#202c33]/60 cursor-pointer text-xs text-[#e9edef]"
-              >
-                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${getAvatarColor(u.name)}`}>
-                  {getInitials(u.name)}
-                </div>
-                <span className="truncate flex-1 font-medium">{u.name}</span>
-                {u.name === currentUser && (
-                  <span className="text-[10px] text-[#8696a0] bg-[#2a3942] px-1.5 py-0.5 rounded">You</span>
-                )}
-                <span className="w-2 h-2 rounded-full bg-[#00a884]" title="Online" />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Help Card */}
-        <div className="mx-3 mt-6 p-4 bg-[#182229] rounded-xl border border-[#222e35] text-xs space-y-2">
-          <div className="flex items-center gap-2 text-[#00a884] font-medium">
-            <ShieldCheck size={16} />
-            <span>K_D ROOM - Private Chat</span>
-          </div>
-          <p className="text-[#8696a0] text-[11px] leading-relaxed">
-            Send the room link to your friend to connect instantly. Text, voice notes, photos, and files are shared in real time.
-          </p>
-          <button
-            onClick={copyRoomLink}
-            className="w-full flex items-center justify-center gap-1.5 bg-[#00a884]/20 hover:bg-[#00a884]/30 text-[#00a884] font-medium py-2 rounded-lg transition-colors text-xs active:scale-[0.99]"
-          >
-            <Copy size={13} />
-            <span>Copy Chat Invite Link</span>
-          </button>
-        </div>
+        {activeRoom && (
+          <span className="font-mono text-[10px] text-[#8696a0]">
+            Room #{activeRoom}
+          </span>
+        )}
       </div>
     </aside>
   );

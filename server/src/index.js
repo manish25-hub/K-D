@@ -28,6 +28,7 @@ const uploadRoutes = require('./routes/upload');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const notificationsRoutes = require('./routes/notifications');
+const roomsRoutes = require('./routes/rooms');
 const { setupSocketIO } = require('./socket');
 
 const app = express();
@@ -151,6 +152,7 @@ app.use('/api', authRoutes);
 app.use('/api', adminRoutes);
 app.use('/api', uploadRoutes);
 app.use('/api', notificationsRoutes);
+app.use('/api', roomsRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({

@@ -15,9 +15,12 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
+import { JoinRoomModal } from './components/JoinRoomModal';
+import { DeleteRoomModal } from './components/DeleteRoomModal';
+import { deriveRoomKey } from './utils/crypto';
 import { formatDateDivider, isSameCalendarDay } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
-import { UploadCloud, Search, X, ChevronDown } from 'lucide-react';
+import { UploadCloud, Search, X, ChevronDown, Hash, Plus, DoorOpen } from 'lucide-react';
 
 function checkIsAdminPath() {
   const path = window.location.pathname;
@@ -32,7 +35,13 @@ export default function App() {
   // Auth state
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
   const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
-  const [room, setRoom] = useState(() => roomParam || localStorage.getItem('kd_room') || 'friends-chat');
+  const [userPassword, setUserPassword] = useState('');
+  const [room, setRoom] = useState(() => roomParam || localStorage.getItem('kd_room') || '');
+  const [rooms, setRooms] = useState([]);
+  const [pendingKnocks, setPendingKnocks] = useState([]);
+  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
+  const [deleteRoomTarget, setDeleteRoomTarget] = useState(null);
+  const [isDeletingRoom, setIsDeletingRoom] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
@@ -128,43 +137,126 @@ export default function App() {
     }
   }, [isAuthenticated, user, room, authToken]);
 
+  const fetchRooms = useCallback(async () => {
+    if (!authToken) return;
+    try {
+      const res = await fetch('/api/rooms', {
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setRooms(data.rooms || []);
+          setPendingKnocks(data.pendingKnocks || []);
+          if (Array.isArray(data.rooms) && data.rooms.length > 0) {
+            setRoom((currentRoom) => {
+              if (currentRoom && data.rooms.some((r) => r.code === currentRoom)) {
+                return currentRoom;
+              }
+              if (roomParam && data.rooms.some((r) => r.code === roomParam)) {
+                return roomParam;
+              }
+              return data.rooms[0].code;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[Rooms API fetch error]:', e);
+    }
+  }, [authToken, roomParam]);
+
+  useEffect(() => {
+    if (isAuthenticated && authToken) {
+      fetchRooms();
+    }
+  }, [isAuthenticated, authToken, fetchRooms]);
+
+  // Invisible E2EE Key Derivation in memory using User Password + newly selected Room Code
+  useEffect(() => {
+    if (room && userPassword) {
+      deriveRoomKey(userPassword, room).catch((err) => {
+        console.warn('[E2EE] Memory key derivation note:', err);
+      });
+    }
+  }, [room, userPassword]);
+
   const handleForceLogout = useCallback((reason) => {
     localStorage.removeItem('kd_token');
     localStorage.removeItem('kd_user');
     setAuthToken('');
     setUser('');
+    setUserPassword('');
     setIsAdmin(false);
     setIsAuthenticated(false);
     alert(reason || 'Your account was deleted by an administrator.');
   }, []);
 
   const handleRoomDeleted = useCallback((deletedRoom, message) => {
-    alert(message || `Room "${deletedRoom}" was deleted by an administrator. Redirecting to default room.`);
-    const fallbackRoom = deletedRoom === 'friends-chat' ? 'general' : 'friends-chat';
-    setRoom(fallbackRoom);
-    localStorage.setItem('kd_room', fallbackRoom);
+    alert(message || `Room "${deletedRoom}" was deleted by an administrator.`);
+    setRooms((prev) => {
+      const next = prev.filter((r) => r.code !== deletedRoom);
+      const fallback = next.length > 0 ? next[0].code : '';
+      setRoom(fallback);
+      if (fallback) localStorage.setItem('kd_room', fallback);
+      else localStorage.removeItem('kd_room');
+      return next;
+    });
+  }, []);
+
+  const handleKnockRequest = useCallback((knockData) => {
+    setPendingKnocks((prev) => {
+      if (prev.some((k) => k.roomCode === knockData.roomCode && k.requester === knockData.requester)) {
+        return prev;
+      }
+      return [...prev, {
+        id: knockData.roomCode + '-' + knockData.requester,
+        roomCode: knockData.roomCode,
+        requester: knockData.requester,
+        requestedAt: knockData.requestedAt || Date.now()
+      }];
+    });
+  }, []);
+
+  const handleKnockApproved = useCallback(({ roomCode }) => {
+    fetchRooms();
+    setRoom(roomCode);
+    localStorage.setItem('kd_room', roomCode);
+    setMobileView('chat');
+    alert(`🎉 You have been approved to enter room #${roomCode}!`);
+  }, [fetchRooms]);
+
+  const handleKnockRejected = useCallback(({ roomCode }) => {
+    alert(`Your request to join room #${roomCode} was declined.`);
   }, []);
 
   const socketOptions = useMemo(() => ({
     onRoomDeleted: handleRoomDeleted,
-    onForceLogout: handleForceLogout
-  }), [handleRoomDeleted, handleForceLogout]);
+    onForceLogout: handleForceLogout,
+    onKnockRequest: handleKnockRequest,
+    onKnockApproved: handleKnockApproved,
+    onKnockRejected: handleKnockRejected
+  }), [handleRoomDeleted, handleForceLogout, handleKnockRequest, handleKnockApproved, handleKnockRejected]);
 
   const { messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
     useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null, socketOptions);
 
   // Sync URL when in regular chat mode
   useEffect(() => {
-    if (!isAdminView && room) {
+    if (!isAdminView) {
       const url = new URL(window.location);
       if (url.pathname === '/admin') {
         url.pathname = '/';
       }
-      url.searchParams.set('room', room);
+      if (room) {
+        url.searchParams.set('room', room);
+        localStorage.setItem('kd_room', room);
+      } else {
+        url.searchParams.delete('room');
+      }
       url.searchParams.delete('admin');
       url.searchParams.delete('view');
       window.history.replaceState({}, '', url);
-      localStorage.setItem('kd_room', room);
     }
   }, [room, isAdminView]);
 
@@ -209,14 +301,13 @@ export default function App() {
   }, [room, scrollToBottom]);
 
   // ── Auth handlers ──
-  const handleAuth = ({ user: authUser, token, room: selectedRoom }) => {
+  const handleAuth = ({ user: authUser, token, password }) => {
     setUser(authUser.username);
     setIsAdmin(Boolean(authUser.isAdmin));
     setAuthToken(token);
-    setRoom(selectedRoom);
+    setUserPassword(password || '');
     localStorage.setItem('kd_user', authUser.username);
     localStorage.setItem('kd_token', token);
-    localStorage.setItem('kd_room', selectedRoom);
     setIsAuthenticated(true);
     setMobileView('chat');
   };
@@ -240,8 +331,13 @@ export default function App() {
     } catch (e) { /* ignore */ }
     localStorage.removeItem('kd_token');
     localStorage.removeItem('kd_user');
+    localStorage.removeItem('kd_room');
     setAuthToken('');
     setUser('');
+    setUserPassword('');
+    setRoom('');
+    setRooms([]);
+    setPendingKnocks([]);
     setIsAdmin(false);
     setIsAuthenticated(false);
     setIsAdminView(false);
@@ -254,10 +350,107 @@ export default function App() {
     if (newRoom !== room) {
       setRoom(newRoom);
       localStorage.setItem('kd_room', newRoom);
+      if (userPassword) {
+        deriveRoomKey(userPassword, newRoom).catch(() => {});
+      }
     }
     setMobileView('chat');
     setIsAdminView(false);
     setReplyToMessage(null);
+  };
+
+  const handleCreateRoom = async () => {
+    try {
+      const res = await fetch('/api/rooms/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.room) {
+        setRooms((prev) => [data.room, ...prev]);
+        setRoom(data.room.code);
+        localStorage.setItem('kd_room', data.room.code);
+        setMobileView('chat');
+        if (userPassword) {
+          deriveRoomKey(userPassword, data.room.code).catch(() => {});
+        }
+      } else {
+        alert(data.error || 'Failed to create room.');
+      }
+    } catch (e) {
+      alert('Could not connect to server.');
+    }
+  };
+
+  const handleApproveKnock = async (roomCode, requester) => {
+    try {
+      const res = await fetch('/api/rooms/approve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ roomCode, requester })
+      });
+      if (res.ok) {
+        setPendingKnocks((prev) => prev.filter((k) => !(k.roomCode === roomCode && k.requester === requester)));
+        fetchRooms();
+      }
+    } catch (e) {
+      console.error('Approve knock error:', e);
+    }
+  };
+
+  const handleRejectKnock = async (roomCode, requester) => {
+    try {
+      const res = await fetch('/api/rooms/reject', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ roomCode, requester })
+      });
+      if (res.ok) {
+        setPendingKnocks((prev) => prev.filter((k) => !(k.roomCode === roomCode && k.requester === requester)));
+      }
+    } catch (e) {
+      console.error('Reject knock error:', e);
+    }
+  };
+
+  const handleConfirmDeleteRoom = async (roomCode) => {
+    try {
+      setIsDeletingRoom(true);
+      const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${authToken}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to delete room.');
+        return;
+      }
+      setRooms((prev) => {
+        const next = prev.filter((r) => r.code !== roomCode);
+        if (room === roomCode) {
+          const nextActive = next.length > 0 ? next[0].code : '';
+          setRoom(nextActive);
+          if (nextActive) localStorage.setItem('kd_room', nextActive);
+          else localStorage.removeItem('kd_room');
+        }
+        return next;
+      });
+      setDeleteRoomTarget(null);
+    } catch (e) {
+      alert('Could not delete room.');
+    } finally {
+      setIsDeletingRoom(false);
+    }
   };
 
   const openAdminView = () => {
@@ -462,7 +655,7 @@ export default function App() {
             <div className="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/60 to-transparent pointer-events-none" />
           </div>
         )}
-        <AuthModal initialRoom={room} onAuth={handleAuth} />
+        <AuthModal onAuth={handleAuth} />
       </div>
     );
   }
@@ -517,132 +710,168 @@ export default function App() {
         </div>
       )}
 
-      {/* Sidebar: Fluid 1/3 width on desktop, full screen on mobile when active */}
-      <div className={`${mobileView === 'sidebar' ? 'flex' : 'hidden'} md:flex h-full w-full md:w-1/3 md:min-w-[320px] md:max-w-[420px] shrink-0`}>
+      {/* Sidebar: Discord-Style Multi-Room Workspace Left Sidebar */}
+      <div className={`${mobileView === 'sidebar' ? 'flex' : 'hidden'} md:flex h-full w-full md:w-72 lg:w-80 shrink-0`}>
         <Sidebar
           currentUser={user}
           isAdmin={isAdmin}
-          room={room}
-          onChangeRoom={handleChangeRoom}
+          rooms={rooms}
+          activeRoom={room}
+          onSelectRoom={handleChangeRoom}
+          onCreateRoom={handleCreateRoom}
+          onOpenJoinModal={() => setIsJoinModalOpen(true)}
+          onDeleteActiveRoom={(code) => setDeleteRoomTarget(code)}
+          pendingKnocks={pendingKnocks}
+          onApproveKnock={handleApproveKnock}
+          onRejectKnock={handleRejectKnock}
           roomUsers={roomUsers}
-          lastMessage={messages[messages.length - 1]}
-          activeFriendName={activeFriendName}
-          isFriendOnline={isFriendOnline}
           onLogout={handleLogout}
           onSelectChat={() => setMobileView('chat')}
         />
       </div>
 
-      {/* Main Chat: Fluid 2/3 width on desktop, full screen on mobile when active */}
+      {/* Main Chat: Fluid width on desktop, full screen on mobile when active */}
       <main className={`${mobileView === 'chat' ? 'flex' : 'hidden'} md:flex flex-1 w-full md:w-2/3 flex-col h-full bg-[#0b141a] relative min-w-0`}>
-        <ChatHeader
-          friendName={activeFriendName}
-          isFriendOnline={isFriendOnline}
-          isFriendTyping={isFriendTyping}
-          room={room}
-          isAdmin={isAdmin}
-          onToggleMediaDrawer={() => setShowMediaDrawer((p) => !p)}
-          onToggleSearch={() => setShowSearch((p) => !p)}
-          onLogout={handleLogout}
-          onLock={() => setIsUnlocked(false)}
-          onBack={() => setMobileView('sidebar')}
-        />
-
-        {/* Message search bar */}
-        {showSearch && (
-          <div className="bg-[#111b21] px-3 sm:px-4 py-2 border-b border-[#222e35] flex items-center gap-2 z-10 animate-in slide-in-from-top-1">
-            <Search size={16} className="text-[#8696a0] shrink-0" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search in chat..."
-              autoFocus
-              className="flex-1 bg-transparent text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
+        {!room ? (
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 bg-[#0b141a]">
+            <div className="w-16 h-16 rounded-2xl bg-[#111b21] border border-[#222e35] flex items-center justify-center text-[#00a884] mb-4 shadow-xl">
+              <Hash size={32} />
+            </div>
+            <h2 className="text-xl font-bold text-[#e9edef] mb-2">No Room Selected</h2>
+            <p className="text-xs text-[#8696a0] max-w-sm leading-relaxed mb-6">
+              Select a 6-digit channel from your left sidebar, create a new private room as Host, or join an existing room with a 6-digit code.
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleCreateRoom}
+                className="px-4 py-2.5 bg-[#00a884] hover:bg-[#029071] text-white text-xs font-semibold rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              >
+                <Plus size={16} />
+                <span>Create Room</span>
+              </button>
+              <button
+                onClick={() => setIsJoinModalOpen(true)}
+                className="px-4 py-2.5 bg-[#202c33] hover:bg-[#2a3942] border border-[#2a3942] text-[#e9edef] text-xs font-semibold rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              >
+                <DoorOpen size={16} className="text-[#00a884]" />
+                <span>Join Room</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <ChatHeader
+              friendName={activeFriendName}
+              isFriendOnline={isFriendOnline}
+              isFriendTyping={isFriendTyping}
+              room={room}
+              isHost={rooms.find((r) => r.code === room)?.isHost || false}
+              isAdmin={isAdmin}
+              onToggleMediaDrawer={() => setShowMediaDrawer((p) => !p)}
+              onToggleSearch={() => setShowSearch((p) => !p)}
+              onDeleteRoom={(code) => setDeleteRoomTarget(code)}
+              onLogout={handleLogout}
+              onLock={() => setIsUnlocked(false)}
+              onBack={() => setMobileView('sidebar')}
             />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="p-1 text-[#8696a0] hover:text-[#e9edef]">
-                <X size={15} />
+
+            {/* Message search bar */}
+            {showSearch && (
+              <div className="bg-[#111b21] px-3 sm:px-4 py-2 border-b border-[#222e35] flex items-center gap-2 z-10 animate-in slide-in-from-top-1">
+                <Search size={16} className="text-[#8696a0] shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search in chat..."
+                  autoFocus
+                  className="flex-1 bg-transparent text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="p-1 text-[#8696a0] hover:text-[#e9edef]">
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Pinned Starred Bar */}
+            {showStarredBar && starredMessages.length > 0 && (
+              <StarredBar
+                starredMessages={starredMessages}
+                onScrollToMessage={scrollToMessage}
+                onClose={() => setShowStarredBar(false)}
+              />
+            )}
+
+            {/* Message Feed */}
+            <div
+              ref={chatContainerRef}
+              onScroll={handleScroll}
+              className="flex-1 overflow-y-auto px-2.5 sm:px-8 md:px-12 py-3 sm:py-4 wa-chat-bg relative"
+              onClick={() => {
+                setContextMenu(null);
+                if (!showStarredBar && starredMessages.length > 0) setShowStarredBar(true);
+              }}
+            >
+              {messageGroups.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-4">
+                  <div className="bg-[#182229] border border-[#222e35] rounded-2xl p-5 sm:p-6 max-w-sm shadow-xl">
+                    <p className="text-sm font-semibold text-[#e9edef] mb-1">Welcome to #{room}!</p>
+                    <p className="text-xs text-[#8696a0] leading-relaxed">
+                      Send a message, photo, voice note, or drop a file to start chatting in this 6-digit channel.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                messageGroups.map((group, groupIdx) => (
+                  <div key={`${group.date || 'group'}-${groupIdx}`} className="relative">
+                    {group.date && (
+                      <div className="sticky top-2 z-10 flex justify-center my-2.5 sm:my-3 pointer-events-none">
+                        <span className="bg-[#182229]/95 backdrop-blur-xs border border-[#222e35] text-[10.5px] sm:text-[11.5px] font-medium text-[#8696a0] px-3.5 py-1 rounded-lg uppercase tracking-wider shadow-md select-none pointer-events-auto">
+                          {group.date}
+                        </span>
+                      </div>
+                    )}
+                    {group.messages.map((msg) => (
+                      <MessageBubble
+                        key={msg.id}
+                        message={msg}
+                        currentUser={user}
+                        onMediaClick={setLightboxMedia}
+                        onContextMenu={handleContextMenu}
+                        onReply={setReplyToMessage}
+                      />
+                    ))}
+                  </div>
+                ))
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Floating "Scroll to Bottom" Navigator Button */}
+            {showScrollBottom && (
+              <button
+                onClick={() => scrollToBottom('smooth')}
+                aria-label="Scroll to bottom"
+                title="Scroll to bottom"
+                className="absolute right-5 sm:right-8 bottom-20 z-20 w-10 h-10 rounded-full bg-[#202c33] hover:bg-[#2a3942] border border-[#313d45] text-[#8696a0] hover:text-[#e9edef] shadow-2xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 animate-in fade-in zoom-in-95 cursor-pointer"
+              >
+                <ChevronDown size={22} className="stroke-[2.5]" />
               </button>
             )}
-          </div>
+
+            {/* Input Bar */}
+            <ChatInput
+              onSendMessage={handleSendMessage}
+              onFileSelect={setPendingFile}
+              onAudioRecordSend={handleAudioRecordSend}
+              onTyping={sendTyping}
+              replyTo={replyToMessage}
+              onCancelReply={() => setReplyToMessage(null)}
+            />
+          </>
         )}
-
-        {/* Pinned Starred Bar */}
-        {showStarredBar && starredMessages.length > 0 && (
-          <StarredBar
-            starredMessages={starredMessages}
-            onScrollToMessage={scrollToMessage}
-            onClose={() => setShowStarredBar(false)}
-          />
-        )}
-
-        {/* Message Feed */}
-        <div
-          ref={chatContainerRef}
-          onScroll={handleScroll}
-          className="flex-1 overflow-y-auto px-2.5 sm:px-8 md:px-12 py-3 sm:py-4 wa-chat-bg relative"
-          onClick={() => {
-            setContextMenu(null);
-            if (!showStarredBar && starredMessages.length > 0) setShowStarredBar(true);
-          }}
-        >
-          {messageGroups.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-4">
-              <div className="bg-[#182229] border border-[#222e35] rounded-2xl p-5 sm:p-6 max-w-sm shadow-xl">
-                <p className="text-sm font-semibold text-[#e9edef] mb-1">Welcome to K_D ROOM!</p>
-                <p className="text-xs text-[#8696a0] leading-relaxed">
-                  Send a message, photo, voice note, or drop a file to start chatting with your friend.
-                </p>
-              </div>
-            </div>
-          ) : (
-            messageGroups.map((group, groupIdx) => (
-              <div key={`${group.date || 'group'}-${groupIdx}`} className="relative">
-                {group.date && (
-                  <div className="sticky top-2 z-10 flex justify-center my-2.5 sm:my-3 pointer-events-none">
-                    <span className="bg-[#182229]/95 backdrop-blur-xs border border-[#222e35] text-[10.5px] sm:text-[11.5px] font-medium text-[#8696a0] px-3.5 py-1 rounded-lg uppercase tracking-wider shadow-md select-none pointer-events-auto">
-                      {group.date}
-                    </span>
-                  </div>
-                )}
-                {group.messages.map((msg) => (
-                  <MessageBubble
-                    key={msg.id}
-                    message={msg}
-                    currentUser={user}
-                    onMediaClick={setLightboxMedia}
-                    onContextMenu={handleContextMenu}
-                    onReply={setReplyToMessage}
-                  />
-                ))}
-              </div>
-            ))
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Floating "Scroll to Bottom" Navigator Button */}
-        {showScrollBottom && (
-          <button
-            onClick={() => scrollToBottom('smooth')}
-            aria-label="Scroll to bottom"
-            title="Scroll to bottom"
-            className="absolute right-5 sm:right-8 bottom-20 z-20 w-10 h-10 rounded-full bg-[#202c33] hover:bg-[#2a3942] border border-[#313d45] text-[#8696a0] hover:text-[#e9edef] shadow-2xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 animate-in fade-in zoom-in-95 cursor-pointer"
-          >
-            <ChevronDown size={22} className="stroke-[2.5]" />
-          </button>
-        )}
-
-        {/* Input Bar */}
-        <ChatInput
-          onSendMessage={handleSendMessage}
-          onFileSelect={setPendingFile}
-          onAudioRecordSend={handleAudioRecordSend}
-          onTyping={sendTyping}
-          replyTo={replyToMessage}
-          onCancelReply={() => setReplyToMessage(null)}
-        />
       </main>
 
       {/* Shared Media Drawer */}
@@ -694,6 +923,27 @@ export default function App() {
           onCancel={() => setDeleteTarget(null)}
         />
       )}
+
+      {/* Join Room / Knock to Enter Modal */}
+      <JoinRoomModal
+        isOpen={isJoinModalOpen}
+        onClose={() => setIsJoinModalOpen(false)}
+        authToken={authToken}
+        onKnock={({ roomCode, status }) => {
+          if (status === 'approved') {
+            fetchRooms();
+            handleChangeRoom(roomCode);
+          }
+        }}
+      />
+
+      {/* Delete Room Confirmation Modal (Host Action) */}
+      <DeleteRoomModal
+        roomCode={deleteRoomTarget}
+        loading={isDeletingRoom}
+        onConfirm={handleConfirmDeleteRoom}
+        onCancel={() => setDeleteRoomTarget(null)}
+      />
     </div>
   );
 }

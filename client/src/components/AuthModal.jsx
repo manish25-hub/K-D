@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { MessageSquare, ArrowRight, Shield, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 
-export function AuthModal({ initialRoom, onAuth }) {
+export function AuthModal({ onAuth }) {
   const [tab, setTab] = useState('login'); // 'login' | 'signup'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [room, setRoom] = useState(initialRoom || 'friends-chat');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -20,7 +19,7 @@ export function AuthModal({ initialRoom, onAuth }) {
 
     try {
       if (tab === 'signup') {
-        // Sign up: Only username and password, no room code
+        // Sign up: Strictly username and password
         const res = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -35,18 +34,12 @@ export function AuthModal({ initialRoom, onAuth }) {
         }
 
         // Switch to login tab and inform user to sign in
-        setSuccessMessage('Account created successfully! Please sign in with your password and room code.');
+        setSuccessMessage('Account created successfully! Please sign in with your credentials.');
         setTab('login');
         setPassword('');
         setLoading(false);
       } else {
-        // Log in: Requires username, password, and room code
-        if (!room.trim()) {
-          setError('Please enter a room code');
-          setLoading(false);
-          return;
-        }
-
+        // Log in: Strictly username and password
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -63,7 +56,7 @@ export function AuthModal({ initialRoom, onAuth }) {
         onAuth({
           user: data.user,
           token: data.token,
-          room: (room.trim() || 'friends-chat').toLowerCase().replace(/\s+/g, '-')
+          password
         });
       }
     } catch (err) {
@@ -82,7 +75,7 @@ export function AuthModal({ initialRoom, onAuth }) {
             <MessageSquare size={26} />
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">K_D ROOM</h1>
-          <p className="text-xs text-[#8696a0] mt-1">Private chat & file sharing room</p>
+          <p className="text-xs text-[#8696a0] mt-1">Private chat & workspace hub</p>
         </div>
 
         {/* Tabs */}
@@ -145,30 +138,16 @@ export function AuthModal({ initialRoom, onAuth }) {
             </div>
           </div>
 
-          {/* Room Code ONLY on Sign In tab */}
-          {tab === 'login' && (
-            <div className="animate-in fade-in duration-150">
-              <label className="block text-xs font-semibold text-[#8696a0] mb-1.5 uppercase tracking-wider">Room Code</label>
-              <input
-                type="text" required value={room}
-                onChange={(e) => setRoom(e.target.value)}
-                placeholder="e.g. friends-chat"
-                className="w-full bg-[#202c33] border border-[#2a3942] focus:border-[#00a884] rounded-xl px-4 py-2.5 text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none transition-colors font-mono"
-              />
-              <p className="text-[11px] text-[#8696a0] mt-1">Enter the room code you and your friend want to join.</p>
-            </div>
-          )}
-
           <button type="submit" disabled={loading}
-            className="w-full bg-[#00a884] hover:bg-[#029071] disabled:opacity-60 text-white font-semibold py-2.5 sm:py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-md text-sm mt-3">
-            <span>{loading ? 'Please wait...' : tab === 'login' ? 'Sign In & Enter Room' : 'Create Account'}</span>
+            className="w-full bg-[#00a884] hover:bg-[#029071] disabled:opacity-60 text-white font-semibold py-2.5 sm:py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-md text-sm mt-3 cursor-pointer">
+            <span>{loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create Account'}</span>
             {!loading && <ArrowRight size={17} />}
           </button>
         </form>
 
         <div className="mt-5 pt-3.5 border-t border-[#202c33] flex items-center justify-center gap-2 text-[11px] text-[#8696a0]">
           <Shield size={14} className="text-[#00a884]" />
-          <span>K_D ROOM • Secure & Private 1-on-1 Chat</span>
+          <span>K_D ROOM • Secure & Private Workspace</span>
         </div>
       </div>
     </div>

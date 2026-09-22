@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 
 export function useSocket(room, username, options = {}) {
-  const { onRoomDeleted, onForceLogout } = options;
+  const { onRoomDeleted, onForceLogout, onKnockRequest, onKnockApproved, onKnockRejected } = options;
   const [isConnected, setIsConnected] = useState(false);
   const [messages, setMessages] = useState([]);
   const [roomUsers, setRoomUsers] = useState([]);
@@ -143,6 +143,25 @@ export function useSocket(room, username, options = {}) {
         setRoomUsers((prev) =>
           prev.filter((u) => u.name?.toLowerCase() !== deletedUser.toLowerCase())
         );
+      }
+    });
+
+    // Knock-to-enter real-time listeners
+    socket.on('knock_request', (data) => {
+      if (typeof onKnockRequest === 'function') {
+        onKnockRequest(data);
+      }
+    });
+
+    socket.on('knock_approved', (data) => {
+      if (typeof onKnockApproved === 'function') {
+        onKnockApproved(data);
+      }
+    });
+
+    socket.on('knock_rejected', (data) => {
+      if (typeof onKnockRejected === 'function') {
+        onKnockRejected(data);
       }
     });
 

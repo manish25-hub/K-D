@@ -2,6 +2,7 @@ const { v4: uuidv4 } = require('uuid');
 const {
   saveMessage,
   getMessages,
+  getMessagesForUser,
   markMessagesAsRead,
   markMessageAsDelivered,
   softDeleteMessage,
@@ -39,7 +40,7 @@ function setupSocketIO(io) {
           id: socket.id, name: currentUser, online: true, joinedAt: Date.now()
         });
 
-        const history = await getMessages(currentRoom);
+        const history = await getMessagesForUser(currentRoom, currentUser);
         socket.emit('chat_history', history);
 
         await markMessagesAsRead(currentRoom, currentUser);

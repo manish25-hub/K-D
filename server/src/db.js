@@ -85,6 +85,27 @@ async function initDatabase() {
 
         CREATE INDEX IF NOT EXISTS idx_subscriptions_username ON subscriptions(username);
         CREATE INDEX IF NOT EXISTS idx_subscriptions_room ON subscriptions(room);
+
+        CREATE TABLE IF NOT EXISTS rooms (
+          id VARCHAR(64) PRIMARY KEY,
+          code VARCHAR(32) UNIQUE NOT NULL,
+          name VARCHAR(64),
+          host_username VARCHAR(64) NOT NULL,
+          created_at BIGINT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS room_members (
+          id VARCHAR(64) PRIMARY KEY,
+          room_code VARCHAR(32) NOT NULL,
+          username VARCHAR(64) NOT NULL,
+          status VARCHAR(16) NOT NULL DEFAULT 'approved',
+          joined_at BIGINT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
+        CREATE INDEX IF NOT EXISTS idx_rooms_host ON rooms(host_username);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_room_members_unique ON room_members(room_code, username);
+        CREATE INDEX IF NOT EXISTS idx_room_members_user ON room_members(username);
       `);
       console.log('[K_D ROOM Database] PostgreSQL tables and indexes verified.');
     } catch (err) {
@@ -131,10 +152,30 @@ async function initDatabase() {
         created_at INTEGER NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS rooms (
+        id TEXT PRIMARY KEY,
+        code TEXT UNIQUE NOT NULL,
+        name TEXT,
+        host_username TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS room_members (
+        id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL,
+        username TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'approved',
+        joined_at INTEGER NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
       CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
       CREATE INDEX IF NOT EXISTS idx_subscriptions_username ON subscriptions(username);
       CREATE INDEX IF NOT EXISTS idx_subscriptions_room ON subscriptions(room);
+      CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
+      CREATE INDEX IF NOT EXISTS idx_rooms_host ON rooms(host_username);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_room_members_unique ON room_members(room_code, username);
+      CREATE INDEX IF NOT EXISTS idx_room_members_user ON room_members(username);
     `);
 
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_id TEXT`); } catch (e) {}
@@ -702,6 +743,8 @@ async function deleteRoom(room) {
 
     const res = await pgPool.query(`DELETE FROM messages WHERE room = $1`, [room]);
     await pgPool.query(`DELETE FROM subscriptions WHERE room = $1`, [room]);
+    try { await pgPool.query(`DELETE FROM rooms WHERE code = $1`, [room]); } catch (_) {}
+    try { await pgPool.query(`DELETE FROM room_members WHERE room_code = $1`, [room]); } catch (_) {}
     deleteFilesFromDisk(fileUrls);
     return res.rowCount;
   } else {
@@ -712,6 +755,8 @@ async function deleteRoom(room) {
 
     const deleted = sqliteDb.prepare(`DELETE FROM messages WHERE room = ?`).run(room).changes;
     sqliteDb.prepare(`DELETE FROM subscriptions WHERE room = ?`).run(room);
+    try { sqliteDb.prepare(`DELETE FROM rooms WHERE code = ?`).run(room); } catch (_) {}
+    try { sqliteDb.prepare(`DELETE FROM room_members WHERE room_code = ?`).run(room); } catch (_) {}
     deleteFilesFromDisk(fileUrls);
     return deleted;
   }
@@ -913,6 +958,357 @@ async function deleteSubscriptionByEndpoint(endpoint) {
   }
 }
 
+// ─── 6-DIGIT ROOMS & MEMBERSHIP SYSTEM ────────────────
+
+async function generateUniqueRoomCode() {
+  for (let i = 0; i < 30; i++) {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const existing = await getRoomByCode(code);
+    if (!existing) return code;
+  }
+  return String(Date.now()).slice(-6);
+}
+
+async function createRoom(hostUsername, name = null) {
+  const code = await generateUniqueRoomCode();
+  const id = crypto.randomUUID();
+  const createdAt = Date.now();
+  const roomName = name ? String(name).trim() : `Room ${code}`;
+
+  if (isPostgres) {
+    await pgPool.query(
+      `INSERT INTO rooms (id, code, name, host_username, created_at) VALUES ($1, $2, $3, $4, $5)`,
+      [id, code, roomName, hostUsername, createdAt]
+    );
+    const memberId = crypto.randomUUID();
+    await pgPool.query(
+      `INSERT INTO room_members (id, room_code, username, status, joined_at)
+       VALUES ($1, $2, $3, 'approved', $4)
+       ON CONFLICT (room_code, username) DO UPDATE SET status = 'approved', joined_at = EXCLUDED.joined_at`,
+      [memberId, code, hostUsername, createdAt]
+    );
+  } else if (sqliteDb) {
+    sqliteDb.prepare(
+      `INSERT INTO rooms (id, code, name, host_username, created_at) VALUES (?, ?, ?, ?, ?)`
+    ).run(id, code, roomName, hostUsername, createdAt);
+
+    const memberId = crypto.randomUUID();
+    sqliteDb.prepare(`
+      INSERT INTO room_members (id, room_code, username, status, joined_at)
+      VALUES (?, ?, ?, 'approved', ?)
+      ON CONFLICT(room_code, username) DO UPDATE SET status = 'approved', joined_at = excluded.joined_at
+    `).run(memberId, code, hostUsername, createdAt);
+  }
+
+  return {
+    id,
+    code,
+    name: roomName,
+    hostUsername,
+    createdAt
+  };
+}
+
+async function getRoomByCode(code) {
+  if (!code) return null;
+  const cleanCode = String(code).trim();
+  let r = null;
+  if (isPostgres) {
+    const res = await pgPool.query(`SELECT * FROM rooms WHERE code = $1 LIMIT 1`, [cleanCode]);
+    r = res.rows[0];
+  } else if (sqliteDb) {
+    r = sqliteDb.prepare(`SELECT * FROM rooms WHERE code = ?`).get(cleanCode);
+  }
+  if (!r) return null;
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name || `Room ${r.code}`,
+    hostUsername: r.host_username,
+    createdAt: Number(r.created_at)
+  };
+}
+
+async function getUserRooms(username) {
+  if (!username) return [];
+  let rows = [];
+  if (isPostgres) {
+    const res = await pgPool.query(`
+      SELECT 
+        r.id, 
+        r.code, 
+        r.name, 
+        r.host_username, 
+        r.created_at,
+        rm.joined_at,
+        (SELECT COUNT(*) FROM messages WHERE room = r.code) as message_count,
+        (SELECT MAX(timestamp) FROM messages WHERE room = r.code) as last_active,
+        (SELECT COUNT(*) FROM room_members WHERE room_code = r.code AND status = 'approved') as member_count
+      FROM rooms r
+      JOIN room_members rm ON rm.room_code = r.code
+      WHERE LOWER(rm.username) = LOWER($1) AND rm.status = 'approved'
+      ORDER BY r.created_at DESC
+    `, [username]);
+    rows = res.rows;
+  } else if (sqliteDb) {
+    rows = sqliteDb.prepare(`
+      SELECT 
+        r.id, 
+        r.code, 
+        r.name, 
+        r.host_username, 
+        r.created_at,
+        rm.joined_at,
+        (SELECT COUNT(*) FROM messages WHERE room = r.code) as message_count,
+        (SELECT MAX(timestamp) FROM messages WHERE room = r.code) as last_active,
+        (SELECT COUNT(*) FROM room_members WHERE room_code = r.code AND status = 'approved') as member_count
+      FROM rooms r
+      JOIN room_members rm ON rm.room_code = r.code
+      WHERE LOWER(rm.username) = LOWER(?) AND rm.status = 'approved'
+      ORDER BY r.created_at DESC
+    `).all(username);
+  }
+
+  return rows.map(r => ({
+    id: r.id,
+    code: r.code,
+    name: r.name || `Room ${r.code}`,
+    hostUsername: r.host_username,
+    isHost: r.host_username.toLowerCase() === username.toLowerCase(),
+    joinedAt: Number(r.joined_at),
+    messageCount: Number(r.message_count || 0),
+    memberCount: Number(r.member_count || 1),
+    lastActive: r.last_active ? Number(r.last_active) : Number(r.created_at)
+  }));
+}
+
+async function getUserMembership(roomCode, username) {
+  if (!roomCode || !username) return null;
+  let r = null;
+  if (isPostgres) {
+    const res = await pgPool.query(
+      `SELECT * FROM room_members WHERE room_code = $1 AND LOWER(username) = LOWER($2) LIMIT 1`,
+      [roomCode, username]
+    );
+    r = res.rows[0];
+  } else if (sqliteDb) {
+    r = sqliteDb.prepare(`SELECT * FROM room_members WHERE room_code = ? AND LOWER(username) = LOWER(?)`).get(roomCode, username);
+  }
+  if (!r) return null;
+  return {
+    id: r.id,
+    roomCode: r.room_code,
+    username: r.username,
+    status: r.status,
+    joinedAt: Number(r.joined_at)
+  };
+}
+
+async function knockRoom(roomCode, username) {
+  const room = await getRoomByCode(roomCode);
+  if (!room) {
+    return { error: 'Room not found. Please verify the 6-digit code.' };
+  }
+
+  // Check if user is host
+  if (room.hostUsername.toLowerCase() === username.toLowerCase()) {
+    return { status: 'approved', roomCode, hostUsername: room.hostUsername, isHost: true };
+  }
+
+  const membership = await getUserMembership(roomCode, username);
+  if (membership) {
+    if (membership.status === 'approved') {
+      return { status: 'approved', roomCode, hostUsername: room.hostUsername, alreadyMember: true };
+    }
+    return { status: 'pending', roomCode, hostUsername: room.hostUsername, alreadyPending: true, message: 'Knock request is already pending approval from the host.' };
+  }
+
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  if (isPostgres) {
+    await pgPool.query(
+      `INSERT INTO room_members (id, room_code, username, status, joined_at)
+       VALUES ($1, $2, $3, 'pending', $4)`,
+      [id, roomCode, username, now]
+    );
+  } else if (sqliteDb) {
+    sqliteDb.prepare(
+      `INSERT INTO room_members (id, room_code, username, status, joined_at) VALUES (?, ?, ?, 'pending', ?)`
+    ).run(id, roomCode, username, now);
+  }
+
+  return { status: 'pending', roomCode, hostUsername: room.hostUsername, message: 'Knock sent to room host. Waiting for approval.' };
+}
+
+async function approveKnock(roomCode, requesterUsername, hostUsername) {
+  const room = await getRoomByCode(roomCode);
+  if (!room) return { error: 'Room not found' };
+
+  if (room.hostUsername.toLowerCase() !== hostUsername.toLowerCase()) {
+    const adminUser = await getUserByUsername(hostUsername);
+    if (!adminUser || !adminUser.isAdmin) {
+      return { error: 'Only the room host can approve requests' };
+    }
+  }
+
+  const approvedAt = Date.now();
+  if (isPostgres) {
+    await pgPool.query(
+      `UPDATE room_members SET status = 'approved', joined_at = $1 WHERE room_code = $2 AND LOWER(username) = LOWER($3)`,
+      [approvedAt, roomCode, requesterUsername]
+    );
+  } else if (sqliteDb) {
+    sqliteDb.prepare(
+      `UPDATE room_members SET status = 'approved', joined_at = ? WHERE room_code = ? AND LOWER(username) = LOWER(?)`
+    ).run(approvedAt, roomCode, requesterUsername);
+  }
+
+  return { success: true, roomCode, requester: requesterUsername, approvedAt };
+}
+
+async function rejectKnock(roomCode, requesterUsername, hostUsername) {
+  const room = await getRoomByCode(roomCode);
+  if (!room) return { error: 'Room not found' };
+
+  if (room.hostUsername.toLowerCase() !== hostUsername.toLowerCase()) {
+    const adminUser = await getUserByUsername(hostUsername);
+    if (!adminUser || !adminUser.isAdmin) {
+      return { error: 'Only the room host can reject requests' };
+    }
+  }
+
+  if (isPostgres) {
+    await pgPool.query(
+      `DELETE FROM room_members WHERE room_code = $1 AND LOWER(username) = LOWER($2) AND status = 'pending'`,
+      [roomCode, requesterUsername]
+    );
+  } else if (sqliteDb) {
+    sqliteDb.prepare(
+      `DELETE FROM room_members WHERE room_code = ? AND LOWER(username) = LOWER(?) AND status = 'pending'`
+    ).run(roomCode, requesterUsername);
+  }
+
+  return { success: true, roomCode, requester: requesterUsername };
+}
+
+async function getPendingKnocksForHost(hostUsername) {
+  if (!hostUsername) return [];
+  let rows = [];
+  if (isPostgres) {
+    const res = await pgPool.query(`
+      SELECT rm.id, rm.room_code, rm.username, rm.joined_at, r.name
+      FROM room_members rm
+      JOIN rooms r ON rm.room_code = r.code
+      WHERE LOWER(r.host_username) = LOWER($1) AND rm.status = 'pending'
+      ORDER BY rm.joined_at ASC
+    `, [hostUsername]);
+    rows = res.rows;
+  } else if (sqliteDb) {
+    rows = sqliteDb.prepare(`
+      SELECT rm.id, rm.room_code, rm.username, rm.joined_at, r.name
+      FROM room_members rm
+      JOIN rooms r ON rm.room_code = r.code
+      WHERE LOWER(r.host_username) = LOWER(?) AND rm.status = 'pending'
+      ORDER BY rm.joined_at ASC
+    `).all(hostUsername);
+  }
+
+  return rows.map(r => ({
+    id: r.id,
+    roomCode: r.room_code,
+    roomName: r.name || `Room ${r.room_code}`,
+    requester: r.username,
+    requestedAt: Number(r.joined_at)
+  }));
+}
+
+/**
+ * Retrieves chat history for a room, honoring join-time isolation for new members.
+ * Non-host members only see messages sent after their approved join timestamp.
+ */
+async function getMessagesForUser(room, username) {
+  if (!room) return [];
+
+  let memberCutoff = null;
+  if (username) {
+    const roomRecord = await getRoomByCode(room);
+    if (roomRecord) {
+      const isHost = roomRecord.hostUsername.toLowerCase() === username.toLowerCase();
+      if (!isHost) {
+        const mem = await getUserMembership(room, username);
+        if (mem && mem.status === 'approved' && mem.joinedAt) {
+          memberCutoff = mem.joinedAt;
+        }
+      }
+    }
+  }
+
+  let rows = [];
+  if (isPostgres) {
+    if (memberCutoff) {
+      const res = await pgPool.query(
+        `SELECT * FROM messages WHERE room = $1 AND timestamp >= $2 ORDER BY timestamp ASC LIMIT 500`,
+        [room, memberCutoff]
+      );
+      rows = res.rows;
+    } else {
+      const res = await pgPool.query(
+        `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
+        [room]
+      );
+      rows = res.rows;
+    }
+  } else if (sqliteDb) {
+    if (memberCutoff) {
+      rows = sqliteDb.prepare(
+        `SELECT * FROM messages WHERE room = ? AND timestamp >= ? ORDER BY timestamp ASC LIMIT 500`
+      ).all(room, memberCutoff);
+    } else {
+      rows = sqliteDb.prepare(
+        `SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`
+      ).all(room);
+    }
+  }
+
+  return rows.map(r => {
+    let cleanText = r.text || '';
+    if (r.iv || (cleanText && cleanText.includes(':'))) {
+      const dec = tryDecryptLegacy(cleanText, r.iv, r.room);
+      if (dec) cleanText = dec;
+      else if (cleanText === '[Encrypted Message - Key Mismatch]' || isCiphertextString(cleanText)) {
+        cleanText = '(Encrypted message from testing session)';
+      }
+    } else if (cleanText === '[Encrypted Message - Key Mismatch]' || isCiphertextString(cleanText)) {
+      const dec = tryDecryptLegacy(cleanText, null, r.room);
+      cleanText = dec || '(Encrypted message from testing session)';
+    }
+
+    return {
+      id: r.id,
+      room: r.room,
+      sender: r.sender,
+      text: cleanText,
+      type: r.type,
+      fileUrl: r.file_url,
+      fileName: r.file_name,
+      fileSize: r.file_size ? Number(r.file_size) : null,
+      fileType: r.file_type,
+      timestamp: Number(r.timestamp),
+      status: r.status,
+      isDeleted: Number(r.is_deleted) === 1,
+      deletedBy: r.deleted_by,
+      isStarred: Number(r.is_starred) === 1,
+      starredBy: r.starred_by,
+      replyTo: r.reply_to_id ? {
+        id: r.reply_to_id,
+        sender: r.reply_to_sender,
+        text: r.reply_to_text === '[Encrypted Message - Key Mismatch]' ? '(Encrypted message)' : r.reply_to_text
+      } : null,
+      parentMessageId: r.reply_to_id || null
+    };
+  });
+}
+
 module.exports = {
   isPostgres: () => isPostgres,
   createUser,
@@ -921,6 +1317,7 @@ module.exports = {
   setUserAdmin,
   saveMessage,
   getMessages,
+  getMessagesForUser,
   markMessagesAsRead,
   markMessageAsDelivered,
   softDeleteMessage,
@@ -937,5 +1334,13 @@ module.exports = {
   getSubscriptionsForUser,
   deleteSubscriptionByEndpoint,
   tryDecryptLegacy,
-  migrateEncryptedMessages
+  migrateEncryptedMessages,
+  createRoom,
+  getRoomByCode,
+  getUserRooms,
+  getUserMembership,
+  knockRoom,
+  approveKnock,
+  rejectKnock,
+  getPendingKnocksForHost
 };
