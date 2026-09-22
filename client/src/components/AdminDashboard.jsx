@@ -15,9 +15,10 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 30-Day Storage Cleanup states
+  // Storage Cleanup states
   const [clearingOld, setClearingOld] = useState(false);
   const [cleanupStatus, setCleanupStatus] = useState(null);
+  const [retentionDays, setRetentionDays] = useState(30);
 
   // Selected room for inspection
   const [inspectedRoom, setInspectedRoom] = useState(null);
@@ -73,28 +74,44 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
   };
 
   const handleDeleteRoom = async (roomName) => {
-    if (!window.confirm(`Are you sure you want to delete all messages in room "${roomName}"?`)) return;
+    if (!window.confirm(`Are you sure you want to permanently delete room "${roomName}" and all of its messages?`)) return;
 
     try {
       const res = await fetch(`/api/admin/rooms/${encodeURIComponent(roomName)}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${authToken}` }
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRooms(prev => prev.filter(r => r.room !== roomName));
         if (inspectedRoom === roomName) {
           setInspectedRoom(null);
           setRoomMessages([]);
         }
+        setCleanupStatus({
+          type: 'success',
+          message: data.message || `Room "${roomName}" was deleted.`
+        });
         fetchAdminData();
+      } else {
+        alert(data.error || 'Failed to delete room.');
       }
     } catch (err) {
       console.error('Failed to delete room:', err);
+      alert('Network error while deleting room.');
     }
   };
 
-  const handleClearOldMessages = async () => {
+  const handleClearOldMessages = async (daysOverride) => {
+    const targetDays = daysOverride !== undefined ? Number(daysOverride) : Number(retentionDays);
+    const scopeLabel = targetDays === 0
+      ? 'ALL messages across all chats'
+      : targetDays === 1
+        ? 'messages older than 24 hours'
+        : `messages older than ${targetDays} days`;
+
     const confirmed = window.confirm(
-      'Are you sure you want to permanently delete old history to free up database space?'
+      `Are you sure you want to permanently delete ${scopeLabel}? This will remove them from the database and all active chat screens.`
     );
     if (!confirmed) return;
 
@@ -106,14 +123,22 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
         headers: {
           'Authorization': `Bearer ${authToken}`,
           'Content-Type': 'application/json'
-        }
+        },
+        body: JSON.stringify({ days: targetDays })
       });
       const data = await res.json();
-      if (data.success) {
-        setCleanupStatus({
-          type: 'success',
-          message: data.message || `Successfully cleared messages older than 30 days.`
-        });
+      if (res.ok && data.success) {
+        if (data.deletedCount === 0 && targetDays > 0) {
+          setCleanupStatus({
+            type: 'info',
+            message: `No messages older than ${targetDays} day(s) were found (all ${stats?.totalMessages || 0} messages are newer). To delete recent chat messages, choose "Older than 24 Hours" or "All Messages (Wipe Everything)".`
+          });
+        } else {
+          setCleanupStatus({
+            type: 'success',
+            message: data.message || `Successfully cleared ${data.deletedCount} message(s).`
+          });
+        }
         fetchAdminData();
       } else {
         setCleanupStatus({
@@ -134,7 +159,7 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
 
   const handleDeleteUser = async (userId, username) => {
     const confirmed = window.confirm(
-      `Are you sure you want to permanently delete user "${username}"? This will drop their account record and clear active sessions.`
+      `Are you sure you want to permanently delete user "${username}"? This will drop their account record, clear active sessions, remove their messages, and disconnect them from the application.`
     );
     if (!confirmed) return;
 
@@ -144,7 +169,12 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
         headers: { 'Authorization': `Bearer ${authToken}` }
       });
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok && data.success) {
+        setUsers(prev => prev.filter(u => u.id !== userId));
+        setCleanupStatus({
+          type: 'success',
+          message: data.message || `User "${username}" was permanently deleted.`
+        });
         fetchAdminData();
       } else {
         alert(data.error || 'Failed to delete user.');
@@ -269,15 +299,81 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Scope selector */}
+              <div className="flex items-center gap-1 bg-[#182229] border border-[#202c33] p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setRetentionDays(30)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                    retentionDays === 30
+                      ? 'bg-purple-600 text-white shadow-xs'
+                      : 'text-[#8696a0] hover:text-[#e9edef]'
+                  }`}
+                  title="Messages older than 30 days"
+                >
+                  &gt; 30 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRetentionDays(7)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                    retentionDays === 7
+                      ? 'bg-purple-600 text-white shadow-xs'
+                      : 'text-[#8696a0] hover:text-[#e9edef]'
+                  }`}
+                  title="Messages older than 7 days"
+                >
+                  &gt; 7 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRetentionDays(1)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                    retentionDays === 1
+                      ? 'bg-purple-600 text-white shadow-xs'
+                      : 'text-[#8696a0] hover:text-[#e9edef]'
+                  }`}
+                  title="Messages older than 24 hours"
+                >
+                  &gt; 24h
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRetentionDays(0)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                    retentionDays === 0
+                      ? 'bg-red-600 text-white shadow-xs'
+                      : 'text-[#8696a0] hover:text-red-400'
+                  }`}
+                  title="Delete all messages across all rooms"
+                >
+                  Wipe All
+                </button>
+              </div>
+
               <button
-                onClick={handleClearOldMessages}
+                onClick={() => handleClearOldMessages(retentionDays)}
                 disabled={clearingOld}
-                className="flex items-center gap-2 px-4 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 hover:text-amber-200 rounded-xl text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-95"
-                title="Permanently remove messages older than 30 days"
+                className={`flex items-center gap-2 px-4 py-2 border rounded-xl text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-95 ${
+                  retentionDays === 0
+                    ? 'bg-red-500/20 hover:bg-red-500/30 border-red-500/40 text-red-300 hover:text-red-200'
+                    : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-300 hover:text-amber-200'
+                }`}
+                title="Execute cleanup for selected retention period"
               >
                 <Trash2 size={15} className={clearingOld ? 'animate-spin' : ''} />
-                <span>{clearingOld ? 'Purging History...' : 'Clear Chats Older Than 30 Days'}</span>
+                <span>
+                  {clearingOld
+                    ? 'Purging History...'
+                    : retentionDays === 0
+                      ? 'Clear All Chats (Wipe Everything)'
+                      : retentionDays === 1
+                        ? 'Clear Chats Older Than 24h'
+                        : retentionDays === 7
+                          ? 'Clear Chats Older Than 7 Days'
+                          : 'Clear Chats Older Than 30 Days'}
+                </span>
               </button>
             </div>
           </div>
@@ -288,7 +384,9 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
               className={`p-3 rounded-xl text-xs flex items-center justify-between gap-2 animate-in fade-in duration-200 ${
                 cleanupStatus.type === 'success'
                   ? 'bg-[#00a884]/15 border border-[#00a884]/30 text-[#00a884]'
-                  : 'bg-red-500/15 border border-red-500/30 text-red-400'
+                  : cleanupStatus.type === 'info'
+                    ? 'bg-amber-500/15 border border-amber-500/30 text-amber-300'
+                    : 'bg-red-500/15 border border-red-500/30 text-red-400'
               }`}
             >
               <div className="flex items-center gap-2">

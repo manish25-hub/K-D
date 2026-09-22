@@ -12,9 +12,12 @@ const {
 } = require('./db');
 const { sendStealthPushNotification } = require('./services/pushNotification');
 
+let ioInstance = null;
 const activeRoomUsers = new Map();
 
 function setupSocketIO(io) {
+  ioInstance = io;
+
   io.on('connection', (socket) => {
     let currentRoom = null;
     let currentUser = null;
@@ -24,6 +27,10 @@ function setupSocketIO(io) {
         currentRoom = room || 'general';
         currentUser = user || 'Anonymous';
         socket.join(currentRoom);
+
+        // Store currentUser and currentRoom on the socket instance for fast lookup
+        socket.currentUser = currentUser;
+        socket.currentRoom = currentRoom;
 
         if (!activeRoomUsers.has(currentRoom)) {
           activeRoomUsers.set(currentRoom, new Map());
@@ -175,4 +182,83 @@ function setupSocketIO(io) {
   });
 }
 
-module.exports = { setupSocketIO };
+function getIO() {
+  return ioInstance;
+}
+
+function broadcastUserDeleted(username) {
+  if (!ioInstance || !username) return;
+  const targetUser = username.trim().toLowerCase();
+
+  // 1. Terminate all active sockets for this user
+  for (const [, socket] of ioInstance.sockets.sockets.entries()) {
+    if (socket.currentUser && socket.currentUser.toLowerCase() === targetUser) {
+      socket.emit('force_logout', {
+        reason: 'Your account has been deleted by an administrator.'
+      });
+      socket.disconnect(true);
+    }
+  }
+
+  // 2. Remove user from active room users tracking
+  for (const [room, usersMap] of activeRoomUsers.entries()) {
+    let changed = false;
+    for (const [sId, u] of usersMap.entries()) {
+      if (u.name && u.name.toLowerCase() === targetUser) {
+        usersMap.delete(sId);
+        changed = true;
+      }
+    }
+    if (changed) {
+      const usersList = Array.from(usersMap.values());
+      ioInstance.to(room).emit('room_users', usersList);
+      if (usersList.length === 0) activeRoomUsers.delete(room);
+    }
+    // Remove user messages from clients in real-time
+    ioInstance.to(room).emit('user_messages_removed', { username });
+  }
+
+  // 3. Global notification
+  ioInstance.emit('user_deleted', { username });
+}
+
+function broadcastRoomDeleted(room) {
+  if (!ioInstance || !room) return;
+
+  // Inform all clients in the room
+  ioInstance.to(room).emit('room_deleted', {
+    room,
+    message: `Room "${room}" was deleted by an administrator.`
+  });
+
+  // Clear messages on screen
+  ioInstance.to(room).emit('chat_history', []);
+
+  // Remove room from active tracking
+  activeRoomUsers.delete(room);
+
+  // Evict sockets from room channel
+  try {
+    ioInstance.in(room).socketsLeave(room);
+  } catch (_) {}
+}
+
+function broadcastMessagesPurged({ days, deletedCount, room }) {
+  if (!ioInstance) return;
+  const cutoffTimestamp = days > 0 ? Date.now() - (days * 24 * 60 * 60 * 1000) : Date.now();
+
+  const payload = { days, deletedCount, cutoffTimestamp, room: room || null };
+  if (room) {
+    ioInstance.to(room).emit('messages_purged', payload);
+  } else {
+    ioInstance.emit('messages_purged', payload);
+  }
+}
+
+module.exports = {
+  setupSocketIO,
+  getIO,
+  broadcastUserDeleted,
+  broadcastRoomDeleted,
+  broadcastMessagesPurged
+};

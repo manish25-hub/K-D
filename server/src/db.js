@@ -674,39 +674,144 @@ async function getSystemStats() {
   };
 }
 
+function deleteFilesFromDisk(fileUrls) {
+  if (!Array.isArray(fileUrls) || fileUrls.length === 0) return;
+  const uploadsDir = path.join(__dirname, '../uploads');
+  for (const url of fileUrls) {
+    if (!url || typeof url !== 'string') continue;
+    try {
+      const fileName = path.basename(url);
+      const filePath = path.join(uploadsDir, fileName);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    } catch (_) {
+      // Ignore single file deletion errors
+    }
+  }
+}
+
 async function deleteRoom(room) {
+  let fileUrls = [];
   if (isPostgres) {
+    const fileRes = await pgPool.query(
+      `SELECT file_url FROM messages WHERE room = $1 AND file_url IS NOT NULL`,
+      [room]
+    );
+    fileUrls = fileRes.rows.map(r => r.file_url);
+
     const res = await pgPool.query(`DELETE FROM messages WHERE room = $1`, [room]);
+    await pgPool.query(`DELETE FROM subscriptions WHERE room = $1`, [room]);
+    deleteFilesFromDisk(fileUrls);
     return res.rowCount;
   } else {
-    return sqliteDb.prepare(`DELETE FROM messages WHERE room = ?`).run(room).changes;
+    const fileRows = sqliteDb.prepare(
+      `SELECT file_url FROM messages WHERE room = ? AND file_url IS NOT NULL`
+    ).all(room);
+    fileUrls = fileRows.map(r => r.file_url);
+
+    const deleted = sqliteDb.prepare(`DELETE FROM messages WHERE room = ?`).run(room).changes;
+    sqliteDb.prepare(`DELETE FROM subscriptions WHERE room = ?`).run(room);
+    deleteFilesFromDisk(fileUrls);
+    return deleted;
   }
 }
 
 /**
- * Permanently cleans up chat messages older than specified days (default: 30)
- * to free up database storage rows.
+ * Permanently cleans up chat messages.
+ * If days === 0: purges all messages across all rooms.
+ * If days > 0: purges messages older than specified days.
  */
 async function clearOldMessages(days = 30) {
-  const cutoffTimestamp = Date.now() - (days * 24 * 60 * 60 * 1000);
+  const daysNum = Number(days);
+  let fileUrls = [];
+
+  if (daysNum === 0) {
+    // 0 means delete ALL messages
+    if (isPostgres) {
+      const fileRes = await pgPool.query(`SELECT file_url FROM messages WHERE file_url IS NOT NULL`);
+      fileUrls = fileRes.rows.map(r => r.file_url);
+      const res = await pgPool.query(`DELETE FROM messages`);
+      deleteFilesFromDisk(fileUrls);
+      return res.rowCount;
+    } else {
+      const fileRows = sqliteDb.prepare(`SELECT file_url FROM messages WHERE file_url IS NOT NULL`).all();
+      fileUrls = fileRows.map(r => r.file_url);
+      const res = sqliteDb.prepare(`DELETE FROM messages`).run();
+      deleteFilesFromDisk(fileUrls);
+      return res.changes;
+    }
+  }
+
+  const cutoffTimestamp = Date.now() - (daysNum * 24 * 60 * 60 * 1000);
   if (isPostgres) {
+    const fileRes = await pgPool.query(
+      `SELECT file_url FROM messages WHERE timestamp < $1 AND file_url IS NOT NULL`,
+      [cutoffTimestamp]
+    );
+    fileUrls = fileRes.rows.map(r => r.file_url);
     const res = await pgPool.query(`DELETE FROM messages WHERE timestamp < $1`, [cutoffTimestamp]);
+    deleteFilesFromDisk(fileUrls);
     return res.rowCount;
   } else {
-    return sqliteDb.prepare(`DELETE FROM messages WHERE timestamp < ?`).run(cutoffTimestamp).changes;
+    const fileRows = sqliteDb.prepare(
+      `SELECT file_url FROM messages WHERE timestamp < ? AND file_url IS NOT NULL`
+    ).all(cutoffTimestamp);
+    fileUrls = fileRows.map(r => r.file_url);
+    const res = sqliteDb.prepare(`DELETE FROM messages WHERE timestamp < ?`).run(cutoffTimestamp);
+    deleteFilesFromDisk(fileUrls);
+    return res.changes;
   }
 }
 
 async function deleteUser(id) {
+  let username = null;
+  let fileUrls = [];
+
   if (isPostgres) {
-    const userRes = await pgPool.query('SELECT username FROM users WHERE id = $1', [id]);
-    const username = userRes.rows[0]?.username;
-    const res = await pgPool.query('DELETE FROM users WHERE id = $1', [id]);
+    const userRes = await pgPool.query(
+      'SELECT id, username FROM users WHERE id = $1 OR username = $1',
+      [id]
+    );
+    if (userRes.rows.length === 0) {
+      return { deleted: false, username: null };
+    }
+    const user = userRes.rows[0];
+    username = user.username;
+
+    // Collect user uploaded files to delete from disk
+    const fileRes = await pgPool.query(
+      'SELECT file_url FROM messages WHERE sender = $1 AND file_url IS NOT NULL',
+      [username]
+    );
+    fileUrls = fileRes.rows.map(r => r.file_url);
+
+    // Delete user account, user messages, and user subscriptions
+    const res = await pgPool.query('DELETE FROM users WHERE id = $1', [user.id]);
+    await pgPool.query('DELETE FROM messages WHERE sender = $1', [username]);
+    await pgPool.query('DELETE FROM subscriptions WHERE username = $1', [username]);
+    deleteFilesFromDisk(fileUrls);
+
     return { deleted: res.rowCount > 0, username };
   } else {
-    const row = sqliteDb.prepare('SELECT username FROM users WHERE id = ?').get(id);
-    const username = row?.username;
-    const res = sqliteDb.prepare('DELETE FROM users WHERE id = ?').run(id);
+    const row = sqliteDb.prepare(
+      'SELECT id, username FROM users WHERE id = ? OR username = ?'
+    ).get(id, id);
+    if (!row) {
+      return { deleted: false, username: null };
+    }
+    username = row.username;
+
+    const fileRows = sqliteDb.prepare(
+      'SELECT file_url FROM messages WHERE sender = ? AND file_url IS NOT NULL'
+    ).all(username);
+    fileUrls = fileRows.map(r => r.file_url);
+
+    const res = sqliteDb.prepare('DELETE FROM users WHERE id = ?').run(row.id);
+    sqliteDb.prepare('DELETE FROM messages WHERE sender = ?').run(username);
+    sqliteDb.prepare('DELETE FROM subscriptions WHERE username = ?').run(username);
+    deleteFilesFromDisk(fileUrls);
+
     return { deleted: res.changes > 0, username };
   }
 }

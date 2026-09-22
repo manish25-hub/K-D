@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 
-export function useSocket(room, username) {
+export function useSocket(room, username, options = {}) {
+  const { onRoomDeleted, onForceLogout } = options;
   const [isConnected, setIsConnected] = useState(false);
   const [messages, setMessages] = useState([]);
   const [roomUsers, setRoomUsers] = useState([]);
@@ -101,6 +102,48 @@ export function useSocket(room, username) {
       setMessages((prev) => prev.map((m) =>
         m.id === messageId ? { ...m, isStarred: starred, starredBy: starred ? starredBy : null } : m
       ));
+    });
+
+    // Administrative real-time events
+    socket.on('force_logout', ({ reason, message }) => {
+      if (typeof onForceLogout === 'function') {
+        onForceLogout(reason || message);
+      }
+    });
+
+    socket.on('room_deleted', ({ room: deletedRoom, message }) => {
+      if (deletedRoom === room) {
+        setMessages([]);
+        if (typeof onRoomDeleted === 'function') {
+          onRoomDeleted(deletedRoom, message);
+        }
+      }
+    });
+
+    socket.on('messages_purged', ({ days, cutoffTimestamp, room: targetRoom }) => {
+      if (!targetRoom || targetRoom === room) {
+        setMessages((prev) => {
+          if (days === 0) return [];
+          const cutoff = cutoffTimestamp || (Date.now() - (days * 24 * 60 * 60 * 1000));
+          return prev.filter((m) => Number(m.timestamp) >= cutoff);
+        });
+      }
+    });
+
+    socket.on('user_messages_removed', ({ username: deletedUser }) => {
+      if (deletedUser) {
+        setMessages((prev) =>
+          prev.filter((m) => m.sender?.toLowerCase() !== deletedUser.toLowerCase())
+        );
+      }
+    });
+
+    socket.on('user_deleted', ({ username: deletedUser }) => {
+      if (deletedUser) {
+        setRoomUsers((prev) =>
+          prev.filter((u) => u.name?.toLowerCase() !== deletedUser.toLowerCase())
+        );
+      }
     });
 
     // Trigger read receipt on focus, click, or tab visibility change

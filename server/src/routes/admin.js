@@ -17,6 +17,11 @@ const {
   migrateEncryptedMessages
 } = require('../db');
 const { activeTokens, revokeUserTokens } = require('./auth');
+const {
+  broadcastUserDeleted,
+  broadcastRoomDeleted,
+  broadcastMessagesPurged
+} = require('../socket');
 
 const router = express.Router();
 
@@ -218,7 +223,7 @@ router.get('/admin/users', requireAdmin, async (req, res) => {
   }
 });
 
-// DELETE /api/admin/users/:id: Drop user record and invalidate active session tokens
+// DELETE /api/admin/users/:id: Drop user record, messages, active tokens, and sockets
 router.delete('/admin/users/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   try {
@@ -228,11 +233,12 @@ router.delete('/admin/users/:id', requireAdmin, async (req, res) => {
     }
     if (username) {
       revokeUserTokens(username);
+      broadcastUserDeleted(username);
     }
-    console.log(`[Admin] Permanently deleted user account: ${username || id}`);
+    console.log(`[Admin] Permanently deleted user account & history: ${username || id}`);
     return res.json({
       success: true,
-      message: `User account "${username || id}" was permanently deleted.`
+      message: `User account "${username || id}" and all associated history were permanently deleted.`
     });
   } catch (err) {
     console.error('Admin delete user error:', err.message);
@@ -240,12 +246,17 @@ router.delete('/admin/users/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// DELETE /api/admin/rooms/:room: Wipe specific room messages
+// DELETE /api/admin/rooms/:room: Wipe specific room messages and notify active clients
 router.delete('/admin/rooms/:room', requireAdmin, async (req, res) => {
   const { room } = req.params;
   try {
     const deleted = await deleteRoom(room);
-    return res.json({ success: true, message: `Deleted ${deleted} messages from room ${room}` });
+    broadcastRoomDeleted(room);
+    console.log(`[Admin] Permanently deleted room: ${room} (${deleted} messages cleared).`);
+    return res.json({
+      success: true,
+      message: `Room "${room}" and ${deleted} message(s) were permanently deleted.`
+    });
   } catch (err) {
     console.error('Admin delete room error:', err.message);
     return res.status(500).json({ error: 'Failed to delete room messages' });
@@ -255,20 +266,31 @@ router.delete('/admin/rooms/:room', requireAdmin, async (req, res) => {
 /**
  * POST /api/admin/clear-old-messages & DELETE /api/admin/clear-old-messages
  * Secured developer maintenance endpoint:
- * Purges chat messages older than 30 days to free up PostgreSQL database storage.
+ * Purges chat messages by retention period (or all messages if days === 0)
+ * and dispatches live update event to open client applications.
  */
 async function handleClearOldMessages(req, res) {
   try {
-    const deletedCount = await clearOldMessages(30);
-    console.log(`[Admin Maintenance] Purged ${deletedCount} messages older than 30 days.`);
+    const rawDays = req.body?.days !== undefined ? req.body.days : req.query?.days;
+    // Default to 30 days if unspecified, or 0 if explicitly requested to wipe all
+    const days = rawDays !== undefined ? Number(rawDays) : 30;
+    const deletedCount = await clearOldMessages(days);
+
+    // Broadcast live event to open client applications
+    broadcastMessagesPurged({ days, deletedCount });
+
+    console.log(`[Admin Maintenance] Purged ${deletedCount} messages (retention: ${days === 0 ? 'All' : days + ' days'}).`);
     return res.json({
       success: true,
       deletedCount: Number(deletedCount) || 0,
-      message: `Successfully cleared ${deletedCount} message(s) older than 30 days.`
+      days,
+      message: days === 0
+        ? `Successfully cleared all ${deletedCount} message(s) across all chats.`
+        : `Successfully cleared ${deletedCount} message(s) older than ${days} day(s).`
     });
   } catch (err) {
     console.error('Admin clear old messages error:', err.message);
-    return res.status(500).json({ error: 'Failed to execute 30-day message cleanup' });
+    return res.status(500).json({ error: 'Failed to execute message cleanup' });
   }
 }
 

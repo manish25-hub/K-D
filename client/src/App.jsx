@@ -128,8 +128,30 @@ export default function App() {
     }
   }, [isAuthenticated, user, room, authToken]);
 
+  const handleForceLogout = useCallback((reason) => {
+    localStorage.removeItem('kd_token');
+    localStorage.removeItem('kd_user');
+    setAuthToken('');
+    setUser('');
+    setIsAdmin(false);
+    setIsAuthenticated(false);
+    alert(reason || 'Your account was deleted by an administrator.');
+  }, []);
+
+  const handleRoomDeleted = useCallback((deletedRoom, message) => {
+    alert(message || `Room "${deletedRoom}" was deleted by an administrator. Redirecting to default room.`);
+    const fallbackRoom = deletedRoom === 'friends-chat' ? 'general' : 'friends-chat';
+    setRoom(fallbackRoom);
+    localStorage.setItem('kd_room', fallbackRoom);
+  }, []);
+
+  const socketOptions = useMemo(() => ({
+    onRoomDeleted: handleRoomDeleted,
+    onForceLogout: handleForceLogout
+  }), [handleRoomDeleted, handleForceLogout]);
+
   const { messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
-    useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null);
+    useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null, socketOptions);
 
   // Sync URL when in regular chat mode
   useEffect(() => {
