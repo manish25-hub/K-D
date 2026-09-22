@@ -8,6 +8,7 @@ const {
   markMessageAsDelivered,
   softDeleteMessage,
   toggleStarMessage,
+  getSubscriptionsForRoomMembersExcept,
   getSubscriptionsForRoomExcept,
   deleteSubscriptionByEndpoint,
   tryDecryptLegacy
@@ -122,16 +123,30 @@ function setupSocketIO(io) {
         // 2. Broadcast the persisted message to all connected clients in the room
         io.to(room).emit('receive_message', { ...saved, isDeleted: false, isStarred: false });
 
-        // 3. Dispatch disguised stealth push notifications to offline / backgrounded room members
-        // The message is already safely recorded in the database, ensuring zero message loss on fresh app open.
+        // 3. Dispatch disguised stealth push notifications to ALL approved room members (excluding sender)
+        // Multi-user room push distribution: Fetch active push subscriptions for all approved room members
         try {
-          const subscriptions = await getSubscriptionsForRoomExcept(room, sender);
-          if (subscriptions && subscriptions.length > 0) {
-            Promise.allSettled(
-              subscriptions.map(sub =>
-                sendStealthPushNotification(sub.subscription, deleteSubscriptionByEndpoint)
-              )
-            ).catch(err => console.error('[Push] Batch error:', err));
+          const cleanSender = String(sender).trim();
+          const cleanRoom = String(room).trim();
+          const roomSubscriptions = await getSubscriptionsForRoomMembersExcept(cleanRoom, cleanSender);
+
+          if (Array.isArray(roomSubscriptions) && roomSubscriptions.length > 0) {
+            // ITERATIVE BROADCAST LOOP: Loop through all retrieved room member subscriptions
+            // and trigger the masked 'web-push' payload for each one
+            for (const memberSub of roomSubscriptions) {
+              // SENDER EXCLUSION: Ensure the server automatically filters out the message sender's own username
+              if (
+                memberSub &&
+                memberSub.subscription &&
+                memberSub.subscription.endpoint &&
+                memberSub.username?.toLowerCase() !== cleanSender.toLowerCase()
+              ) {
+                sendStealthPushNotification(memberSub.subscription, deleteSubscriptionByEndpoint)
+                  .catch((err) => {
+                    console.error(`[Push] Error dispatching to member ${memberSub.username}:`, err?.message || err);
+                  });
+              }
+            }
           }
         } catch (pushErr) {
           console.error('[Push Notification Error]:', pushErr);

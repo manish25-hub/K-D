@@ -889,34 +889,68 @@ async function saveSubscription({ username, room, subscription }) {
   }
 }
 
-async function getSubscriptionsForRoomExcept(room, senderUsername) {
+/**
+ * Fetches active push subscriptions for ALL users currently registered and approved
+ * in a specific 6-digit room code, strictly excluding the message sender.
+ * Queries Neon PostgreSQL (or SQLite fallback) for the room Host and all approved members in room_members.
+ */
+async function getSubscriptionsForRoomMembersExcept(roomCode, senderUsername) {
+  if (!roomCode) return [];
+  const cleanRoom = String(roomCode).trim();
+  const cleanSender = senderUsername ? String(senderUsername).trim().toLowerCase() : '';
+
+  let rows = [];
   if (isPostgres) {
-    const res = await pgPool.query(
-      `SELECT * FROM subscriptions WHERE (room = $1 OR room IS NULL) AND username != $2`,
-      [room, senderUsername]
-    );
-    return res.rows.map(r => ({
-      id: r.id,
-      username: r.username,
-      room: r.room,
-      endpoint: r.endpoint,
-      subscription: JSON.parse(r.subscription_json)
-    }));
+    const res = await pgPool.query(`
+      SELECT DISTINCT s.id, s.username, s.room, s.endpoint, s.subscription_json
+      FROM subscriptions s
+      WHERE LOWER(s.username) != $2
+        AND (
+          LOWER(s.username) = (SELECT LOWER(host_username) FROM rooms WHERE code = $1 LIMIT 1)
+          OR LOWER(s.username) IN (
+            SELECT LOWER(username) FROM room_members 
+            WHERE room_code = $1 AND status = 'approved'
+          )
+          OR (s.room = $1 AND NOT EXISTS (SELECT 1 FROM rooms WHERE code = $1))
+        )
+    `, [cleanRoom, cleanSender]);
+    rows = res.rows;
   } else if (sqliteDb) {
-    const stmt = sqliteDb.prepare(
-      `SELECT * FROM subscriptions WHERE (room = ? OR room IS NULL) AND username != ?`
-    );
-    const rows = stmt.all(room, senderUsername);
-    return rows.map(r => ({
+    const stmt = sqliteDb.prepare(`
+      SELECT DISTINCT s.id, s.username, s.room, s.endpoint, s.subscription_json
+      FROM subscriptions s
+      WHERE LOWER(s.username) != ?
+        AND (
+          LOWER(s.username) = (SELECT LOWER(host_username) FROM rooms WHERE code = ? LIMIT 1)
+          OR LOWER(s.username) IN (
+            SELECT LOWER(username) FROM room_members 
+            WHERE room_code = ? AND status = 'approved'
+          )
+          OR (s.room = ? AND NOT EXISTS (SELECT 1 FROM rooms WHERE code = ?))
+        )
+    `);
+    rows = stmt.all(cleanSender, cleanRoom, cleanRoom, cleanRoom, cleanRoom);
+  }
+
+  return rows.map(r => {
+    let subObj = null;
+    try {
+      subObj = typeof r.subscription_json === 'string' ? JSON.parse(r.subscription_json) : r.subscription_json;
+    } catch (e) {
+      console.error('[WebPush] Error parsing subscription JSON for user:', r.username, e);
+    }
+    return {
       id: r.id,
       username: r.username,
       room: r.room,
       endpoint: r.endpoint,
-      subscription: JSON.parse(r.subscription_json)
-    }));
-  }
-  return [];
+      subscription: subObj
+    };
+  }).filter(s => s.subscription && s.subscription.endpoint);
 }
+
+// Backwards compatibility alias
+const getSubscriptionsForRoomExcept = getSubscriptionsForRoomMembersExcept;
 
 async function getSubscriptionsForUser(username) {
   if (isPostgres) {
@@ -1354,6 +1388,7 @@ module.exports = {
   deleteUser,
   clearOldMessages,
   saveSubscription,
+  getSubscriptionsForRoomMembersExcept,
   getSubscriptionsForRoomExcept,
   getSubscriptionsForUser,
   deleteSubscriptionByEndpoint,

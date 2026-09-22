@@ -7,6 +7,12 @@ const router = express.Router();
 // Simple in-memory token store
 const activeTokens = new Map(); // token -> { username, createdAt }
 
+/**
+ * SECURITY ISOLATION BOUNDARY:
+ * Authentication & session lifecycle routes (/register, /login, /me, /logout) are
+ * strictly isolated from the Web Push notification broadcast engine.
+ * Under no circumstances may push alerts be triggered during authentication or session updates.
+ */
 function generateToken() {
   return crypto.randomBytes(32).toString('hex');
 }
