@@ -1,0 +1,18 @@
+# Koyeb Deployment Configuration
+# https://www.koyeb.com/docs
+type: web
+name: k-d-room
+regions:
+  - fra
+build_command: npm install --include=dev && npm run build
+run_command: npm start
+ports:
+  - port: 5000
+    path: /
+    protocol: http
+routes:
+  - path: /
+    port: 5000
+env:
+  NODE_ENV: production
+  ADMIN_PASSKEY: master-25
