@@ -74,10 +74,15 @@ function setupSocketIO(io) {
       }
     });
 
-    socket.on('send_message', async (data, callback) => {
+    const handleSendMessageTransaction = async (data, callback) => {
       try {
-        const { id, room, sender, text, iv, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data;
-        if (!room || !sender) return;
+        const { id, room, sender, text, iv, type, fileUrl, fileName, fileSize, fileType, replyTo, parentMessageId } = data || {};
+        if (!room || !sender) {
+          if (typeof callback === 'function') {
+            callback({ error: 'Missing room or sender' });
+          }
+          return;
+        }
 
         // Verify sender is authorized to post in this room
         const hasAccess = await canUserAccessRoom(room, sender);
@@ -112,16 +117,57 @@ function setupSocketIO(io) {
           replyTo: replyTo || (parentMessageId ? { id: parentMessageId } : null),
           parentMessageId: parentMessageId || replyTo?.id || null
         };
-        // 1. ALWAYS perform the database INSERT FIRST into Neon PostgreSQL / SQLite
-        // This guarantees complete persistence before evaluating if recipients are offline or backgrounded.
-        const saved = await saveMessage(newMsg);
 
-        if (typeof callback === 'function') {
-          callback({ status: 'sent', id: saved.id, timestamp: saved.timestamp });
+        // =========================================================================
+        // 1. STRICT DATABASE-CONFIRMED ACKNOWLEDGEMENT TRANSACTION & PIPELINE LOCK
+        // =========================================================================
+        let saved;
+        try {
+          // The server must wait for the database 'INSERT' query promise to successfully resolve
+          // and return a verified database row ID before proceeding.
+          saved = await saveMessage(newMsg);
+          if (!saved || !saved.id) {
+            throw new Error(`Database returned invalid record or missing verified row ID for message ${newMsg.id}`);
+          }
+        } catch (dbErr) {
+          // LOG ENGINE ISOLATION: Explicit prefix capturing exact error, message ID, room, sender, error code, and stack trace
+          console.error('[DATABASE_PIPELINE_LOCK_ERROR]', {
+            messageId: newMsg.id,
+            room: newMsg.room,
+            sender: newMsg.sender,
+            errorCode: dbErr?.code || 'DB_WRITE_FAILURE',
+            errorMessage: dbErr?.message || String(dbErr),
+            stack: dbErr?.stack || ''
+          });
+
+          // Delivery rejection sent back to client
+          if (typeof callback === 'function') {
+            callback({
+              error: 'Database write rejected: Message could not be saved to database',
+              id: newMsg.id
+            });
+          }
+          // PIPELINE LOCK: Halt immediately. Do NOT broadcast to room channel or dispatch push notifications.
+          return;
         }
 
-        // 2. Broadcast the persisted message to all connected clients in the room
-        io.to(room).emit('receive_message', { ...saved, isDeleted: false, isStarred: false });
+        // Database write succeeded! Return acknowledgement with status and confirmed row ID
+        if (typeof callback === 'function') {
+          callback({
+            status: 'sent',
+            pipelineStatus: 'saved',
+            id: saved.id,
+            timestamp: saved.timestamp
+          });
+        }
+
+        // 2. PIPELINE LOCK: ONLY broadcast message packet out to room channel users once DB write succeeded
+        io.to(room).emit('receive_message', {
+          ...saved,
+          pipelineStatus: 'saved',
+          isDeleted: false,
+          isStarred: false
+        });
 
         // 3. Dispatch disguised stealth push notifications to ALL approved room members (excluding sender)
         // Multi-user room push distribution: Fetch active push subscriptions for all approved room members
@@ -152,12 +198,15 @@ function setupSocketIO(io) {
           console.error('[Push Notification Error]:', pushErr);
         }
       } catch (err) {
-        console.error('[Socket send_message error]:', err);
+        console.error('[Socket send_message fatal error]:', err);
         if (typeof callback === 'function') {
-          callback({ error: 'Failed to send message' });
+          callback({ error: 'Failed to send message: ' + (err?.message || 'Server error') });
         }
       }
-    });
+    };
+
+    socket.on('send_message', handleSendMessageTransaction);
+    socket.on('sendMessage', handleSendMessageTransaction);
 
     socket.on('message_delivered', async ({ room, messageId, sender }) => {
       try {

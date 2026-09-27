@@ -21,7 +21,14 @@ export function useSocket(room, username, options = {}) {
       socket.emit('join_room', { room, user: username });
     });
 
-    socket.on('disconnect', () => setIsConnected(false));
+    socket.on('disconnect', () => {
+      setIsConnected(false);
+      setMessages((prev) => prev.map((m) =>
+        m.status === 'pending'
+          ? { ...m, status: 'error', sendError: 'Connection lost. Tap to retry' }
+          : m
+      ));
+    });
 
     socket.on('chat_history', (history) => {
       setMessages(history || []);
@@ -43,7 +50,7 @@ export function useSocket(room, username, options = {}) {
           const currStatus = updated[index].status;
           // Keep delivered or read status if already reached
           const status = (currStatus === 'delivered' || currStatus === 'read') ? currStatus : (msg.status || 'sent');
-          updated[index] = { ...updated[index], ...msg, status };
+          updated[index] = { ...updated[index], ...msg, status, sendError: null };
           return updated;
         }
         return [...prev, msg];
@@ -189,6 +196,61 @@ export function useSocket(room, username, options = {}) {
     };
   }, [room, username]);
 
+  const emitMessageWithAck = useCallback((msgRecord) => {
+    const messageId = msgRecord.id;
+
+    if (!socketRef.current || !socketRef.current.connected) {
+      setMessages((prev) => prev.map((m) =>
+        m.id === messageId
+          ? { ...m, status: 'error', sendError: 'Network error: Not connected. Tap to retry' }
+          : m
+      ));
+      return;
+    }
+
+    let ackReceived = false;
+    const timeoutId = setTimeout(() => {
+      if (!ackReceived) {
+        setMessages((prev) => prev.map((m) =>
+          m.id === messageId && m.status === 'pending'
+            ? { ...m, status: 'error', sendError: 'Delivery timeout: No server confirmation. Tap to retry' }
+            : m
+        ));
+      }
+    }, 10000);
+
+    socketRef.current.emit('send_message', {
+      ...msgRecord,
+      status: 'sent'
+    }, (ack) => {
+      ackReceived = true;
+      clearTimeout(timeoutId);
+
+      if (ack && ack.status === 'sent') {
+        // ✓ 2. SENT: Server acknowledged receipt over WebSocket and verified database persistence -> swap clock for single grey tick
+        setMessages((prev) => prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                status: (m.status === 'delivered' || m.status === 'read') ? m.status : 'sent',
+                pipelineStatus: ack.pipelineStatus || 'saved',
+                sendError: null,
+                ...(ack.timestamp ? { timestamp: ack.timestamp } : {})
+              }
+            : m
+        ));
+      } else {
+        // ✗ Server write rejected or delivery error
+        const errMsg = ack?.error || 'Database write rejected. Tap to retry';
+        setMessages((prev) => prev.map((m) =>
+          m.id === messageId
+            ? { ...m, status: 'error', sendError: errMsg }
+            : m
+        ));
+      }
+    });
+  }, []);
+
   const sendMessage = useCallback((msgData) => {
     if (!room || !username) return;
 
@@ -203,6 +265,7 @@ export function useSocket(room, username, options = {}) {
       id: messageId,
       timestamp,
       status: 'pending',
+      sendError: null,
       isDeleted: false,
       isStarred: false
     };
@@ -212,22 +275,26 @@ export function useSocket(room, username, options = {}) {
       return [...prev, optimisticMsg];
     });
 
-    if (socketRef.current) {
-      socketRef.current.emit('send_message', {
-        ...optimisticMsg,
-        status: 'sent'
-      }, (ack) => {
-        // ✓ 2. SENT: Server acknowledged receipt over WebSocket -> swap clock for single grey tick
-        if (ack && ack.status === 'sent') {
-          setMessages((prev) => prev.map((m) =>
-            m.id === messageId
-              ? { ...m, status: (m.status === 'delivered' || m.status === 'read') ? m.status : 'sent', ...(ack.timestamp ? { timestamp: ack.timestamp } : {}) }
-              : m
-          ));
-        }
-      });
-    }
-  }, [room, username]);
+    emitMessageWithAck(optimisticMsg);
+  }, [room, username, emitMessageWithAck]);
+
+  const retrySendMessage = useCallback((failedMsg) => {
+    if (!room || !username || !failedMsg) return;
+
+    // Transition failed bubble back to pending state
+    setMessages((prev) => prev.map((m) =>
+      m.id === failedMsg.id
+        ? { ...m, status: 'pending', sendError: null }
+        : m
+    ));
+
+    emitMessageWithAck({
+      ...failedMsg,
+      room,
+      sender: username,
+      status: 'pending'
+    });
+  }, [room, username, emitMessageWithAck]);
 
   const sendTyping = useCallback((isTyping) => {
     if (!socketRef.current || !room || !username) return;
@@ -249,5 +316,5 @@ export function useSocket(room, username, options = {}) {
     socketRef.current.emit('toggle_star', { room, messageId, user: username, starred });
   }, [room, username]);
 
-  return { isConnected, messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar };
+  return { isConnected, messages, roomUsers, typingUsers, sendMessage, retrySendMessage, sendTyping, markRead, deleteMessage, toggleStar };
 }

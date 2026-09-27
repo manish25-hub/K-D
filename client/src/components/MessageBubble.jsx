@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Check, CheckCheck, Clock, Download, FileText, Star,
   FileSpreadsheet, FileArchive, FileCode, File, Ban,
-  MoreVertical, Reply
+  MoreVertical, Reply, AlertCircle, RotateCw
 } from 'lucide-react';
 import { formatTime, formatFileSize } from '../utils/formatters';
 import { AudioPlayer } from './AudioPlayer';
@@ -28,7 +28,7 @@ function formatDisplayText(raw) {
   return raw;
 }
 
-export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply }) {
+export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply, onRetry }) {
   const isOut = message.sender === currentUser;
   const displayText = formatDisplayText(message.text);
   const replyDisplayText = formatDisplayText(message.replyTo?.text);
@@ -293,13 +293,46 @@ export function MessageBubble({ message, currentUser, onMediaClick, onContextMen
           <p className="whitespace-pre-wrap break-words px-1 pt-0.5 leading-relaxed text-[13.5px] sm:text-[14.2px]">{displayText}</p>
         )}
 
+        {/* Failed to send error indicator banner */}
+        {isOut && message.status === 'error' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (typeof onRetry === 'function') {
+                onRetry(message);
+              }
+            }}
+            className="flex items-center gap-1.5 mt-2 px-2.5 py-1.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300 hover:text-white hover:bg-rose-900/50 transition-all text-[11px] font-medium cursor-pointer w-full text-left shadow-sm group select-none"
+            title="Failed to send. Tap to retry"
+          >
+            <AlertCircle size={13} className="text-rose-400 shrink-0 group-hover:scale-110 transition-transform" />
+            <span className="flex-1 font-medium">Failed to send. Tap to retry</span>
+            <RotateCw size={12} className="text-rose-400 shrink-0 group-hover:rotate-180 transition-transform duration-300" />
+          </button>
+        )}
+
         {/* Timestamp, Star & Status */}
         <div className="flex items-center justify-end gap-1 mt-1 pl-4 text-[10px] sm:text-[11px] text-[#8696a0] select-none float-right">
           {message.isStarred && <Star size={11} className="text-yellow-400 fill-yellow-400" />}
           <span>{formatTime(message.timestamp)}</span>
           {isOut && (
             <span>
-              {message.status === 'pending' ? (
+              {message.status === 'error' ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (typeof onRetry === 'function') {
+                      onRetry(message);
+                    }
+                  }}
+                  className="inline-flex items-center cursor-pointer text-rose-400 hover:text-rose-300 transition-colors"
+                  title="Failed to send. Tap to retry"
+                >
+                  <AlertCircle size={13} />
+                </button>
+              ) : message.status === 'pending' ? (
                 <Clock size={12} className="text-[#8696a0] animate-pulse" />
               ) : message.status === 'read' ? (
                 <CheckCheck size={15} className="text-[#53bdeb]" />

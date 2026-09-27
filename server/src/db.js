@@ -437,10 +437,11 @@ async function saveMessage(msg) {
   };
 
   if (isPostgres) {
-    await pgPool.query(
+    const res = await pgPool.query(
       `INSERT INTO messages 
        (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+       RETURNING id, timestamp, status`,
       [
         record.id, record.room, record.sender, record.text, record.type,
         record.file_url, record.file_name, record.file_size, record.file_type,
@@ -449,11 +450,20 @@ async function saveMessage(msg) {
         record.reply_to_id, record.reply_to_sender, record.reply_to_text
       ]
     );
+
+    if (!res || !res.rows || res.rows.length === 0 || !res.rows[0].id) {
+      throw new Error(`PostgreSQL INSERT returned no confirmed row ID for message ${record.id}`);
+    }
+    record.id = res.rows[0].id;
   } else {
-    sqliteDb.prepare(`
+    const res = sqliteDb.prepare(`
       INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
       VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by, @reply_to_id, @reply_to_sender, @reply_to_text)
     `).run(record);
+
+    if (!res || res.changes < 1) {
+      throw new Error(`SQLite INSERT failed to insert row for message ${record.id}`);
+    }
   }
 
   return {

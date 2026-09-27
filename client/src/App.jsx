@@ -243,7 +243,7 @@ export default function App() {
     onKnockRejected: handleKnockRejected
   }), [handleRoomDeleted, handleForceLogout, handleKnockRequest, handleKnockApproved, handleKnockRejected]);
 
-  const { messages, roomUsers, typingUsers, sendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
+  const { messages, roomUsers, typingUsers, sendMessage, retrySendMessage, sendTyping, markRead, deleteMessage, toggleStar } =
     useSocket(isAuthenticated ? room : null, isAuthenticated ? user : null, socketOptions);
 
   // Sync URL when in regular chat mode
@@ -963,6 +963,7 @@ export default function App() {
                         onMediaClick={setLightboxMedia}
                         onContextMenu={handleContextMenu}
                         onReply={setReplyToMessage}
+                        onRetry={retrySendMessage}
                       />
                     ))}
                   </div>
