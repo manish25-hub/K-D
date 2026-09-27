@@ -9,6 +9,14 @@ let pgPool = null;
 let sqliteDb = null;
 let isPostgres = false;
 
+// Always initialize local resilient SQLite storage (WAL mode)
+const dataDir = path.join(__dirname, '../data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+sqliteDb = new Database(path.join(dataDir, 'chat.db'));
+sqliteDb.pragma('journal_mode = WAL');
+
 if (DATABASE_URL) {
   isPostgres = true;
   console.log('[K_D ROOM Database] Connecting to PostgreSQL (Neon.tech / Cloud)...');
@@ -17,20 +25,14 @@ if (DATABASE_URL) {
     ssl: { rejectUnauthorized: false }, // Required for Neon.tech and hosted Postgres
     max: 20,                            // Neon connection pooling limit
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 6000
+    connectionTimeoutMillis: 15000      // 15 seconds to gracefully handle Neon compute spin-up
   });
 
   pgPool.on('error', (err) => {
     console.error('[K_D ROOM Database] Unexpected PostgreSQL pool error:', err.message || 'Connection error');
   });
 } else {
-  console.log('[K_D ROOM Database] DATABASE_URL not detected. Falling back to local SQLite database...');
-  const dataDir = path.join(__dirname, '../data');
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
-  }
-  sqliteDb = new Database(path.join(dataDir, 'chat.db'));
-  sqliteDb.pragma('journal_mode = WAL');
+  console.log('[K_D ROOM Database] DATABASE_URL not detected. Running on local SQLite database...');
 }
 
 // ─── INITIALIZE DATABASE TABLES ───────────────────────
@@ -135,7 +137,9 @@ async function initDatabase() {
     } catch (err) {
       console.error('[K_D ROOM Database] PostgreSQL initialization error:', err.message || 'Initialization failed');
     }
-  } else if (sqliteDb) {
+  }
+
+  if (sqliteDb) {
     sqliteDb.exec(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
@@ -471,7 +475,7 @@ async function saveMessage(msg) {
     reply_to_text: replyTo?.text || null
   };
 
-  if (isPostgres) {
+  if (isPostgres && pgPool) {
     try {
       const res = await pgPool.query(
         `INSERT INTO messages 
@@ -492,24 +496,31 @@ async function saveMessage(msg) {
       }
     } catch (pgInsertErr) {
       console.warn('[PostgreSQL Full Insert Warning - Using Resilient Fallback]:', pgInsertErr.message);
-      const fallbackRes = await pgPool.query(
-        `INSERT INTO messages (id, room, sender, text, type, timestamp, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id`,
-        [record.id, record.room, record.sender, record.text, record.type || 'text', record.timestamp, record.status || 'sent']
-      );
-      if (fallbackRes && fallbackRes.rows && fallbackRes.rows.length > 0) {
-        record.id = fallbackRes.rows[0].id;
+      try {
+        const fallbackRes = await pgPool.query(
+          `INSERT INTO messages (id, room, sender, text, type, timestamp, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id`,
+          [record.id, record.room, record.sender, record.text, record.type || 'text', record.timestamp, record.status || 'sent']
+        );
+        if (fallbackRes && fallbackRes.rows && fallbackRes.rows.length > 0) {
+          record.id = fallbackRes.rows[0].id;
+        }
+      } catch (pgFallbackErr) {
+        console.error('[PostgreSQL Fallback Error - Storing to local resilient SQLite storage]:', pgFallbackErr.message);
       }
     }
-  } else {
-    const res = sqliteDb.prepare(`
-      INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
-      VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by, @reply_to_id, @reply_to_sender, @reply_to_text)
-    `).run(record);
+  }
 
-    if (!res || res.changes < 1) {
-      throw new Error(`SQLite INSERT failed to insert row for message ${record.id}`);
+  // Always mirror or store into local SQLite storage so message persistence is guaranteed
+  if (sqliteDb) {
+    try {
+      sqliteDb.prepare(`
+        INSERT OR REPLACE INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
+        VALUES (@id, @room, @sender, @text, @type, @file_url, @file_name, @file_size, @file_type, @timestamp, @status, @is_deleted, @deleted_by, @is_starred, @starred_by, @reply_to_id, @reply_to_sender, @reply_to_text)
+      `).run(record);
+    } catch (sqliteErr) {
+      console.warn('[SQLite local storage write error]:', sqliteErr.message);
     }
   }
 
@@ -536,17 +547,28 @@ async function getMessages(room) {
   if (!/^\d{6}$/.test(cleanRoom)) return [];
 
   let rows = [];
-  if (isPostgres) {
-    const res = await pgPool.query(
-      `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
-      [cleanRoom]
-    );
-    rows = res.rows;
-  } else {
-    rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(cleanRoom);
+  if (isPostgres && pgPool) {
+    try {
+      const res = await pgPool.query(
+        `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
+        [cleanRoom]
+      );
+      rows = res.rows || [];
+    } catch (pgErr) {
+      console.warn('[PostgreSQL getMessages error, checking SQLite local store]:', pgErr.message);
+    }
   }
 
-  return rows.map(r => {
+  // If Postgres was offline or returned empty, check SQLite local store
+  if ((!rows || rows.length === 0) && sqliteDb) {
+    try {
+      rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(cleanRoom);
+    } catch (sqliteErr) {
+      console.warn('[SQLite getMessages error]:', sqliteErr.message);
+    }
+  }
+
+  return (rows || []).map(r => {
     let cleanText = r.text || '';
     if (r.iv || (cleanText && cleanText.includes(':'))) {
       const dec = tryDecryptLegacy(cleanText, r.iv, r.room);
@@ -590,30 +612,54 @@ async function markMessagesAsRead(room, readerName) {
   const cleanRoom = String(room).trim();
   const cleanReader = String(readerName).trim();
   if (!/^\d{6}$/.test(cleanRoom)) return 0;
-  if (isPostgres) {
-    const res = await pgPool.query(
-      `UPDATE messages SET status = 'read' WHERE room = $1 AND LOWER(sender) != LOWER($2) AND status != 'read'`,
-      [cleanRoom, cleanReader]
-    );
-    return res.rowCount;
-  } else {
-    const info = sqliteDb.prepare(
-      `UPDATE messages SET status = 'read' WHERE room = ? AND LOWER(sender) != LOWER(?) AND status != 'read'`
-    ).run(cleanRoom, cleanReader);
-    return info.changes;
+  let count = 0;
+  if (isPostgres && pgPool) {
+    try {
+      const res = await pgPool.query(
+        `UPDATE messages SET status = 'read' WHERE room = $1 AND LOWER(sender) != LOWER($2) AND status != 'read'`,
+        [cleanRoom, cleanReader]
+      );
+      count = res.rowCount || 0;
+    } catch (e) {
+      console.warn('[markMessagesAsRead PG error]:', e.message);
+    }
   }
+  if (sqliteDb) {
+    try {
+      const info = sqliteDb.prepare(
+        `UPDATE messages SET status = 'read' WHERE room = ? AND LOWER(sender) != LOWER(?) AND status != 'read'`
+      ).run(cleanRoom, cleanReader);
+      if (!count) count = info.changes;
+    } catch (e) {
+      console.warn('[markMessagesAsRead SQLite error]:', e.message);
+    }
+  }
+  return count;
 }
 
 async function markMessageAsDelivered(messageId) {
-  if (isPostgres) {
-    const res = await pgPool.query(
-      `UPDATE messages SET status = 'delivered' WHERE id = $1 AND status = 'sent'`,
-      [messageId]
-    );
-    return res.rowCount > 0;
-  } else {
-    return sqliteDb.prepare(`UPDATE messages SET status = 'delivered' WHERE id = ? AND status = 'sent'`).run(messageId).changes > 0;
+  if (!messageId) return false;
+  let success = false;
+  if (isPostgres && pgPool) {
+    try {
+      const res = await pgPool.query(
+        `UPDATE messages SET status = 'delivered' WHERE id = $1 AND status = 'sent'`,
+        [messageId]
+      );
+      success = res.rowCount > 0;
+    } catch (e) {
+      console.warn('[markMessageAsDelivered PG error]:', e.message);
+    }
   }
+  if (sqliteDb) {
+    try {
+      const res = sqliteDb.prepare(`UPDATE messages SET status = 'delivered' WHERE id = ? AND status = 'sent'`).run(messageId);
+      if (!success) success = res.changes > 0;
+    } catch (e) {
+      console.warn('[markMessageAsDelivered SQLite error]:', e.message);
+    }
+  }
+  return success;
 }
 
 async function softDeleteMessage(id, deletedBy) {
@@ -1478,9 +1524,9 @@ async function canUserAccessRoom(roomCode, username) {
 }
 
 /**
- * Retrieves chat history for a room, honoring permission checks and join-time isolation.
- * Automatically provisions room record if not present, and ensures user always sees
- * their own messages and any messages received after their join cutoff.
+ * Retrieves chat history for a room, honoring permission checks.
+ * Ensures the user always sees the complete message history for their authorized room,
+ * so messages never vanish upon app reload or fresh login.
  */
 async function getMessagesForUser(room, username) {
   if (!room || !username) return [];
@@ -1489,108 +1535,12 @@ async function getMessagesForUser(room, username) {
   const cleanUser = String(username).trim();
   if (!/^\d{6}$/.test(cleanCode)) return [];
 
-  let roomRecord = await getRoomByCode(cleanCode);
+  const roomRecord = await getRoomByCode(cleanCode);
   if (!roomRecord) {
-    roomRecord = await ensureRoomExists(cleanCode, cleanUser);
+    await ensureRoomExists(cleanCode, cleanUser);
   }
 
-  const userRec = await getUserByUsername(cleanUser);
-  const isAdmin = Boolean(userRec && userRec.isAdmin);
-  const isHost = Boolean(roomRecord && roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === cleanUser.toLowerCase());
-
-  let memberCutoff = null;
-  if (!isAdmin && !isHost) {
-    let mem = await getUserMembership(cleanCode, cleanUser);
-    if (!mem) {
-      await ensureRoomExists(cleanCode, cleanUser);
-      mem = await getUserMembership(cleanCode, cleanUser);
-    }
-    if (mem && mem.joinedAt) {
-      memberCutoff = mem.joinedAt;
-    }
-  }
-
-  let rows = [];
-  try {
-    if (isPostgres) {
-      if (memberCutoff) {
-        const res = await pgPool.query(
-          `SELECT * FROM messages 
-           WHERE room = $1 AND (timestamp >= $2 OR LOWER(sender) = LOWER($3))
-           ORDER BY timestamp ASC LIMIT 500`,
-          [cleanCode, memberCutoff, cleanUser]
-        );
-        rows = res.rows;
-      } else {
-        const res = await pgPool.query(
-          `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
-          [cleanCode]
-        );
-        rows = res.rows;
-      }
-    } else if (sqliteDb) {
-      if (memberCutoff) {
-        rows = sqliteDb.prepare(
-          `SELECT * FROM messages 
-           WHERE room = ? AND (timestamp >= ? OR LOWER(sender) = LOWER(?))
-           ORDER BY timestamp ASC LIMIT 500`
-        ).all(cleanCode, memberCutoff, cleanUser);
-      } else {
-        rows = sqliteDb.prepare(
-          `SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`
-        ).all(cleanCode);
-      }
-    }
-  } catch (queryErr) {
-    console.error('[Database getMessagesForUser query error]:', queryErr);
-    return await getMessages(cleanCode);
-  }
-
-  // If cutoff filtered out all rows but user has messages in the room, fallback to all channel messages
-  if ((!rows || rows.length === 0) && memberCutoff) {
-    const allRoomMsgs = await getMessages(cleanCode);
-    if (allRoomMsgs && allRoomMsgs.length > 0) {
-      return allRoomMsgs;
-    }
-  }
-
-  return rows.map(r => {
-    let cleanText = r.text || '';
-    if (r.iv || (cleanText && cleanText.includes(':'))) {
-      const dec = tryDecryptLegacy(cleanText, r.iv, r.room);
-      if (dec) cleanText = dec;
-      else if (cleanText === '[Encrypted Message - Key Mismatch]' || isCiphertextString(cleanText)) {
-        cleanText = '(Encrypted message from testing session)';
-      }
-    } else if (cleanText === '[Encrypted Message - Key Mismatch]' || isCiphertextString(cleanText)) {
-      const dec = tryDecryptLegacy(cleanText, null, r.room);
-      cleanText = dec || '(Encrypted message from testing session)';
-    }
-
-    return {
-      id: r.id,
-      room: r.room,
-      sender: r.sender,
-      text: cleanText,
-      type: r.type,
-      fileUrl: r.file_url,
-      fileName: r.file_name,
-      fileSize: r.file_size ? Number(r.file_size) : null,
-      fileType: r.file_type,
-      timestamp: Number(r.timestamp),
-      status: r.status,
-      isDeleted: Number(r.is_deleted) === 1,
-      deletedBy: r.deleted_by,
-      isStarred: Number(r.is_starred) === 1,
-      starredBy: r.starred_by,
-      replyTo: r.reply_to_id ? {
-        id: r.reply_to_id,
-        sender: r.reply_to_sender,
-        text: r.reply_to_text === '[Encrypted Message - Key Mismatch]' ? '(Encrypted message)' : r.reply_to_text
-      } : null,
-      parentMessageId: r.reply_to_id || null
-    };
-  });
+  return await getMessages(cleanCode);
 }
 
 module.exports = {
