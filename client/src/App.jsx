@@ -40,7 +40,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
   const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
   const [userPassword, setUserPassword] = useState('');
-  const [room, setRoom] = useState(() => roomParam || (typeof window !== 'undefined' ? localStorage.getItem('kd_room') || '' : ''));
+  const [room, setRoom] = useState(() => roomParam || '');
   const [rooms, setRooms] = useState([]);
   const [pendingKnocks, setPendingKnocks] = useState([]);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
@@ -155,30 +155,13 @@ export default function App() {
           setPendingKnocks(data.pendingKnocks || []);
           if (Array.isArray(data.rooms)) {
             setRoom((currentRoom) => {
-              const saved = typeof window !== 'undefined' ? localStorage.getItem('kd_room') || '' : '';
               if (currentRoom && data.rooms.some((r) => r.code === currentRoom)) {
-                return currentRoom;
-              }
-              if (currentRoom) {
                 return currentRoom;
               }
               if (roomParam && data.rooms.some((r) => r.code === roomParam)) {
                 return roomParam;
               }
-              if (roomParam) {
-                return roomParam;
-              }
-              if (saved && data.rooms.some((r) => r.code === saved)) {
-                return saved;
-              }
-              if (saved) {
-                return saved;
-              }
-              if (data.rooms.length > 0) {
-                const first = data.rooms[0].code;
-                if (typeof window !== 'undefined') localStorage.setItem('kd_room', first);
-                return first;
-              }
+              // Active room variable state strictly defaults to null/blank upon every new login
               return '';
             });
           }

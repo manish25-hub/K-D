@@ -35,6 +35,15 @@ function setupSocketIO(io) {
         const cleanRoom = String(room).trim();
         const cleanUser = String(user).trim();
 
+        if (!/^\d{6}$/.test(cleanRoom)) {
+          socket.emit('room_access_denied', {
+            room: cleanRoom,
+            error: 'Invalid room format: Room must be a 6-digit numerical code.'
+          });
+          socket.emit('chat_history', []);
+          return;
+        }
+
         // Validate that user is Host, Admin, or an approved room member
         const hasAccess = await canUserAccessRoom(cleanRoom, cleanUser);
         if (!hasAccess) {
@@ -84,8 +93,18 @@ function setupSocketIO(io) {
           return;
         }
 
+        const cleanRoom = String(room).trim();
+        const cleanSender = String(sender).trim();
+
+        if (!/^\d{6}$/.test(cleanRoom)) {
+          if (typeof callback === 'function') {
+            callback({ error: 'Invalid room: Must be a 6-digit numerical code' });
+          }
+          return;
+        }
+
         // Verify sender is authorized to post in this room
-        const hasAccess = await canUserAccessRoom(room, sender);
+        const hasAccess = await canUserAccessRoom(cleanRoom, cleanSender);
         if (!hasAccess) {
           if (typeof callback === 'function') {
             callback({ error: 'Access denied: You are not an approved member of this room' });
@@ -96,7 +115,7 @@ function setupSocketIO(io) {
         let cleanText = text || '';
         // If an un-refreshed client tab sends encrypted ciphertext with iv, recover plain text on the fly!
         if (iv || (cleanText && (cleanText.includes(':') || cleanText === '[Encrypted Message - Key Mismatch]'))) {
-          const decrypted = tryDecryptLegacy(cleanText, iv, room);
+          const decrypted = tryDecryptLegacy(cleanText, iv, cleanRoom);
           if (decrypted) {
             cleanText = decrypted;
           }
@@ -104,8 +123,8 @@ function setupSocketIO(io) {
 
         const newMsg = {
           id: id || uuidv4(),
-          room,
-          sender,
+          room: cleanRoom,
+          sender: cleanSender,
           text: cleanText,
           type: type || 'text',
           fileUrl: fileUrl || null,

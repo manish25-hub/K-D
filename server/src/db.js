@@ -443,10 +443,16 @@ async function setUserAdmin(username, isAdmin = true) {
 // ─── MESSAGES ─────────────────────────────────────────
 
 async function saveMessage(msg) {
+  if (!msg || !msg.room) throw new Error('Missing room code');
+  const cleanRoom = String(msg.room).trim();
+  if (!/^\d{6}$/.test(cleanRoom)) {
+    throw new Error('Invalid room: Room must be a 6-digit numerical code');
+  }
+
   const replyTo = msg.replyTo || (msg.parentMessageId ? { id: msg.parentMessageId } : null);
   const record = {
     id: msg.id,
-    room: msg.room,
+    room: cleanRoom,
     sender: msg.sender,
     text: msg.text || '',
     type: msg.type || 'text',
@@ -525,15 +531,19 @@ async function saveMessage(msg) {
 }
 
 async function getMessages(room) {
+  if (!room) return [];
+  const cleanRoom = String(room).trim();
+  if (!/^\d{6}$/.test(cleanRoom)) return [];
+
   let rows = [];
   if (isPostgres) {
     const res = await pgPool.query(
       `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
-      [room]
+      [cleanRoom]
     );
     rows = res.rows;
   } else {
-    rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(room);
+    rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(cleanRoom);
   }
 
   return rows.map(r => {
@@ -579,6 +589,7 @@ async function markMessagesAsRead(room, readerName) {
   if (!room || !readerName) return 0;
   const cleanRoom = String(room).trim();
   const cleanReader = String(readerName).trim();
+  if (!/^\d{6}$/.test(cleanRoom)) return 0;
   if (isPostgres) {
     const res = await pgPool.query(
       `UPDATE messages SET status = 'read' WHERE room = $1 AND LOWER(sender) != LOWER($2) AND status != 'read'`,
@@ -1443,6 +1454,7 @@ async function canUserAccessRoom(roomCode, username) {
   if (!roomCode || !username) return false;
   const cleanUser = String(username).trim();
   const cleanCode = String(roomCode).trim();
+  if (!/^\d{6}$/.test(cleanCode)) return false;
 
   const userRec = await getUserByUsername(cleanUser);
   if (userRec && userRec.isAdmin) return true;
@@ -1475,6 +1487,7 @@ async function getMessagesForUser(room, username) {
 
   const cleanCode = String(room).trim();
   const cleanUser = String(username).trim();
+  if (!/^\d{6}$/.test(cleanCode)) return [];
 
   let roomRecord = await getRoomByCode(cleanCode);
   if (!roomRecord) {
@@ -1533,7 +1546,7 @@ async function getMessagesForUser(room, username) {
     return await getMessages(cleanCode);
   }
 
-  // If cutoff filtered out all rows but user has messages in the room, fallback to general messages
+  // If cutoff filtered out all rows but user has messages in the room, fallback to all channel messages
   if ((!rows || rows.length === 0) && memberCutoff) {
     const allRoomMsgs = await getMessages(cleanCode);
     if (allRoomMsgs && allRoomMsgs.length > 0) {
