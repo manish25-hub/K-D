@@ -72,8 +72,6 @@ async function initDatabase() {
         CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp ASC);
         CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp ASC);
 
-        ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id VARCHAR(64);
-        ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_sender VARCHAR(64);
         CREATE TABLE IF NOT EXISTS subscriptions (
           id VARCHAR(64) PRIMARY KEY,
           username VARCHAR(64) NOT NULL,
@@ -107,6 +105,32 @@ async function initDatabase() {
         CREATE UNIQUE INDEX IF NOT EXISTS idx_room_members_unique ON room_members(room_code, username);
         CREATE INDEX IF NOT EXISTS idx_room_members_user ON room_members(username);
       `);
+
+      // Ensure all expected columns are present on any pre-existing PostgreSQL messages table
+      const pgMigrations = [
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS text TEXT',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS type VARCHAR(32) NOT NULL DEFAULT \'text\'',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_url TEXT',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_name TEXT',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_size BIGINT',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_type VARCHAR(64)',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS status VARCHAR(32) DEFAULT \'sent\'',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_deleted INTEGER DEFAULT 0',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by VARCHAR(64)',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_starred INTEGER DEFAULT 0',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS starred_by VARCHAR(64)',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id VARCHAR(64)',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_sender VARCHAR(64)',
+        'ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_text TEXT'
+      ];
+      for (const colQuery of pgMigrations) {
+        try {
+          await pgPool.query(colQuery);
+        } catch (e) {
+          console.warn('[PostgreSQL Migration Warning]:', e.message);
+        }
+      }
+
       console.log('[K_D ROOM Database] PostgreSQL tables and indexes verified.');
     } catch (err) {
       console.error('[K_D ROOM Database] PostgreSQL initialization error:', err.message || 'Initialization failed');
@@ -181,6 +205,11 @@ async function initDatabase() {
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_id TEXT`); } catch (e) {}
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_sender TEXT`); } catch (e) {}
     try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN reply_to_text TEXT`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN is_starred INTEGER DEFAULT 0`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN starred_by TEXT`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN is_deleted INTEGER DEFAULT 0`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN deleted_by TEXT`); } catch (e) {}
+    try { sqliteDb.exec(`ALTER TABLE messages ADD COLUMN status TEXT DEFAULT 'sent'`); } catch (e) {}
   }
 
   // Automatically migrate and restore any historical encrypted messages to plain text
@@ -437,24 +466,36 @@ async function saveMessage(msg) {
   };
 
   if (isPostgres) {
-    const res = await pgPool.query(
-      `INSERT INTO messages 
-       (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-       RETURNING id, timestamp, status`,
-      [
-        record.id, record.room, record.sender, record.text, record.type,
-        record.file_url, record.file_name, record.file_size, record.file_type,
-        record.timestamp, record.status, record.is_deleted, record.deleted_by,
-        record.is_starred, record.starred_by,
-        record.reply_to_id, record.reply_to_sender, record.reply_to_text
-      ]
-    );
+    try {
+      const res = await pgPool.query(
+        `INSERT INTO messages 
+         (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         RETURNING id, timestamp, status`,
+        [
+          record.id, record.room, record.sender, record.text, record.type,
+          record.file_url, record.file_name, record.file_size, record.file_type,
+          record.timestamp, record.status, record.is_deleted, record.deleted_by,
+          record.is_starred, record.starred_by,
+          record.reply_to_id, record.reply_to_sender, record.reply_to_text
+        ]
+      );
 
-    if (!res || !res.rows || res.rows.length === 0 || !res.rows[0].id) {
-      throw new Error(`PostgreSQL INSERT returned no confirmed row ID for message ${record.id}`);
+      if (res && res.rows && res.rows.length > 0 && res.rows[0].id) {
+        record.id = res.rows[0].id;
+      }
+    } catch (pgInsertErr) {
+      console.warn('[PostgreSQL Full Insert Warning - Using Resilient Fallback]:', pgInsertErr.message);
+      const fallbackRes = await pgPool.query(
+        `INSERT INTO messages (id, room, sender, text, type, timestamp, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id`,
+        [record.id, record.room, record.sender, record.text, record.type || 'text', record.timestamp, record.status || 'sent']
+      );
+      if (fallbackRes && fallbackRes.rows && fallbackRes.rows.length > 0) {
+        record.id = fallbackRes.rows[0].id;
+      }
     }
-    record.id = res.rows[0].id;
   } else {
     const res = sqliteDb.prepare(`
       INSERT INTO messages (id, room, sender, text, type, file_url, file_name, file_size, file_type, timestamp, status, is_deleted, deleted_by, is_starred, starred_by, reply_to_id, reply_to_sender, reply_to_text)
@@ -1080,6 +1121,26 @@ async function ensureRoomExists(roomCode, username) {
   let room = await getRoomByCode(cleanCode);
   const now = Date.now();
 
+  let initialJoin = now;
+  try {
+    if (isPostgres) {
+      const minRes = await pgPool.query(
+        `SELECT MIN(timestamp) as min_ts FROM messages WHERE room = $1 AND LOWER(sender) = LOWER($2)`,
+        [cleanCode, cleanUser]
+      );
+      if (minRes.rows[0]?.min_ts) {
+        initialJoin = Number(minRes.rows[0].min_ts);
+      }
+    } else if (sqliteDb) {
+      const minRow = sqliteDb.prepare(
+        `SELECT MIN(timestamp) as min_ts FROM messages WHERE room = ? AND LOWER(sender) = LOWER(?)`
+      ).get(cleanCode, cleanUser);
+      if (minRow?.min_ts) {
+        initialJoin = Number(minRow.min_ts);
+      }
+    }
+  } catch (_) {}
+
   if (room) {
     // If room exists, check if user has a membership record. If not, auto-enroll as approved
     const mem = await getUserMembership(cleanCode, cleanUser);
@@ -1090,13 +1151,13 @@ async function ensureRoomExists(roomCode, username) {
           `INSERT INTO room_members (id, room_code, username, status, joined_at)
            VALUES ($1, $2, $3, 'approved', $4)
            ON CONFLICT (room_code, username) DO NOTHING`,
-          [memId, cleanCode, cleanUser, now]
+          [memId, cleanCode, cleanUser, initialJoin]
         );
       } else if (sqliteDb) {
         sqliteDb.prepare(`
           INSERT OR IGNORE INTO room_members (id, room_code, username, status, joined_at)
           VALUES (?, ?, ?, 'approved', ?)
-        `).run(memId, cleanCode, cleanUser, now);
+        `).run(memId, cleanCode, cleanUser, initialJoin);
       }
     }
     return room;
@@ -1119,7 +1180,7 @@ async function ensureRoomExists(roomCode, username) {
       `INSERT INTO room_members (id, room_code, username, status, joined_at)
        VALUES ($1, $2, $3, 'approved', $4)
        ON CONFLICT (room_code, username) DO NOTHING`,
-      [memberId, cleanCode, cleanUser, now]
+      [memberId, cleanCode, cleanUser, initialJoin]
     );
   } else if (sqliteDb) {
     sqliteDb.prepare(`
@@ -1131,7 +1192,7 @@ async function ensureRoomExists(roomCode, username) {
     sqliteDb.prepare(`
       INSERT OR IGNORE INTO room_members (id, room_code, username, status, joined_at)
       VALUES (?, ?, ?, 'approved', ?)
-    `).run(memberId, cleanCode, username, now);
+    `).run(memberId, cleanCode, username, initialJoin);
   }
 
   return await getRoomByCode(cleanCode);

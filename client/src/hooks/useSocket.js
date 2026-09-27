@@ -48,7 +48,7 @@ export function useSocket(room, username, options = {}) {
         });
 
         // If recipient window/tab is visible, immediately mark messages as read so sender gets double blue ticks
-        if (document.visibilityState === 'visible' && (document.hasFocus ? document.hasFocus() : true)) {
+        if (document.visibilityState === 'visible') {
           socket.emit('mark_read', { room, user: username });
         }
       }
@@ -73,8 +73,8 @@ export function useSocket(room, username, options = {}) {
         // Confirm delivery over active socket -> double grey ticks
         socket.emit('message_delivered', { room, messageId: msg.id, sender: msg.sender });
 
-        // If recipient window/tab is focused and visible, mark as read -> double blue ticks
-        if (document.visibilityState === 'visible' && (document.hasFocus ? document.hasFocus() : true)) {
+        // If recipient window/tab is visible, mark as read -> double blue ticks
+        if (document.visibilityState === 'visible') {
           socket.emit('mark_read', { room, user: username });
         }
       }
@@ -193,6 +193,7 @@ export function useSocket(room, username, options = {}) {
 
     window.addEventListener('focus', handleActive);
     window.addEventListener('click', handleActive);
+    window.addEventListener('touchstart', handleActive, { passive: true });
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         handleActive();
@@ -203,6 +204,7 @@ export function useSocket(room, username, options = {}) {
     return () => {
       window.removeEventListener('focus', handleActive);
       window.removeEventListener('click', handleActive);
+      window.removeEventListener('touchstart', handleActive);
       document.removeEventListener('visibilitychange', handleVisibility);
       socket.disconnect();
     };
