@@ -165,7 +165,23 @@ app.get('/api/health', (req, res) => {
 // Serve compiled Vite production frontend
 const clientDistDir = path.join(__dirname, '../../client/dist');
 if (fs.existsSync(clientDistDir)) {
-  app.use(express.static(clientDistDir));
+  app.use(express.static(clientDistDir, {
+    setHeaders: (res, filePath) => {
+      // Force mobile browsers and PWAs to always revalidate entry files and service workers
+      if (
+        filePath.endsWith('index.html') ||
+        filePath.endsWith('sw.js') ||
+        filePath.endsWith('manifest.json')
+      ) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+      } else {
+        // Static assets with unique hashes (JS, CSS, images) can be cached long-term
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  }));
 
   // Express 5 catch-all route to support client-side routing on page refresh
   app.get('{*splat}', (req, res, next) => {
@@ -178,6 +194,9 @@ if (fs.existsSync(clientDistDir)) {
     }
     const indexPath = path.join(clientDistDir, 'index.html');
     if (fs.existsSync(indexPath)) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       return res.sendFile(indexPath);
     }
     next();

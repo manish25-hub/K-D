@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "K_D ROOM - Private chat and multi-format file sharing web app",
   "scripts": {
-    "postinstall": "cd server && npm install && cd ../client && npm install && npm run build",
-    "build": "cd client && npm run build",
+    "postinstall": "cd server && npm install && cd ../client && npm install --include=dev && npm run build",
+    "build": "cd server && npm install && cd ../client && npm install --include=dev && npm run build",
     "start": "node server/src/index.js",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "cd server && npm run start",

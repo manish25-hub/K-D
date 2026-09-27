@@ -19,8 +19,20 @@
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch((err) => {
+          navigator.serviceWorker.register('/sw.js').then((registration) => {
+            // Force immediate update check on each launch
+            registration.update();
+          }).catch((err) => {
             console.log('SW registration error:', err);
+          });
+
+          // Automatically reload when a new service worker takes control so updates apply immediately
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!refreshing) {
+              refreshing = true;
+              window.location.reload();
+            }
           });
         });
       }
