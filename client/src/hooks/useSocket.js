@@ -23,22 +23,34 @@ export function useSocket(room, username, options = {}) {
 
     socket.on('disconnect', () => {
       setIsConnected(false);
-      setMessages((prev) => prev.map((m) =>
-        m.status === 'pending'
-          ? { ...m, status: 'error', sendError: 'Connection lost. Tap to retry' }
-          : m
-      ));
+      // Give socket a moment to reconnect before marking pending as error
+      setTimeout(() => {
+        if (!socketRef.current?.connected) {
+          setMessages((prev) => prev.map((m) =>
+            m.status === 'pending'
+              ? { ...m, status: 'error', sendError: 'Connection lost. Tap to retry' }
+              : m
+          ));
+        }
+      }, 3500);
     });
 
     socket.on('chat_history', (history) => {
-      setMessages(history || []);
-      // If messages from others are still marked as 'sent', confirm delivery now that recipient is in room
-      if (Array.isArray(history)) {
-        history.forEach((m) => {
-          if (m && m.sender !== username && m.status === 'sent') {
+      const historyList = history || [];
+      setMessages(historyList);
+
+      if (Array.isArray(historyList) && historyList.length > 0) {
+        // Confirm delivery for unconfirmed messages from others
+        historyList.forEach((m) => {
+          if (m && m.sender?.toLowerCase() !== username?.toLowerCase() && m.status === 'sent') {
             socket.emit('message_delivered', { room, messageId: m.id, sender: m.sender });
           }
         });
+
+        // If recipient window/tab is visible, immediately mark messages as read so sender gets double blue ticks
+        if (document.visibilityState === 'visible' && (document.hasFocus ? document.hasFocus() : true)) {
+          socket.emit('mark_read', { room, user: username });
+        }
       }
     });
 
@@ -57,11 +69,11 @@ export function useSocket(room, username, options = {}) {
       });
 
       // Recipient side actions
-      if (msg.sender !== username) {
-        // Confirm delivery over active socket
+      if (msg.sender?.toLowerCase() !== username?.toLowerCase()) {
+        // Confirm delivery over active socket -> double grey ticks
         socket.emit('message_delivered', { room, messageId: msg.id, sender: msg.sender });
 
-        // If recipient window/tab is focused and visible, mark as read
+        // If recipient window/tab is focused and visible, mark as read -> double blue ticks
         if (document.visibilityState === 'visible' && (document.hasFocus ? document.hasFocus() : true)) {
           socket.emit('mark_read', { room, user: username });
         }
@@ -81,7 +93,7 @@ export function useSocket(room, username, options = {}) {
     // Double blue ticks: recipient read the messages
     socket.on('messages_read', ({ room: readRoom, reader }) => {
       setMessages((prev) => prev.map((m) => {
-        if ((!reader || m.sender !== reader) && m.status !== 'read') {
+        if (reader && m.sender?.toLowerCase() !== reader.toLowerCase() && m.status !== 'read') {
           return { ...m, status: 'read' };
         }
         return m;
@@ -199,10 +211,10 @@ export function useSocket(room, username, options = {}) {
   const emitMessageWithAck = useCallback((msgRecord) => {
     const messageId = msgRecord.id;
 
-    if (!socketRef.current || !socketRef.current.connected) {
+    if (!socketRef.current) {
       setMessages((prev) => prev.map((m) =>
         m.id === messageId
-          ? { ...m, status: 'error', sendError: 'Network error: Not connected. Tap to retry' }
+          ? { ...m, status: 'error', sendError: 'Connection not initialized. Tap to retry' }
           : m
       ));
       return;
@@ -213,11 +225,11 @@ export function useSocket(room, username, options = {}) {
       if (!ackReceived) {
         setMessages((prev) => prev.map((m) =>
           m.id === messageId && m.status === 'pending'
-            ? { ...m, status: 'error', sendError: 'Delivery timeout: No server confirmation. Tap to retry' }
+            ? { ...m, status: 'error', sendError: 'Server confirmation timeout. Tap to retry' }
             : m
         ));
       }
-    }, 10000);
+    }, 15000);
 
     socketRef.current.emit('send_message', {
       ...msgRecord,

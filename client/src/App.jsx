@@ -40,7 +40,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
   const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
   const [userPassword, setUserPassword] = useState('');
-  const [room, setRoom] = useState(() => roomParam || '');
+  const [room, setRoom] = useState(() => roomParam || (typeof window !== 'undefined' ? localStorage.getItem('kd_room') || '' : ''));
   const [rooms, setRooms] = useState([]);
   const [pendingKnocks, setPendingKnocks] = useState([]);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
@@ -155,11 +155,29 @@ export default function App() {
           setPendingKnocks(data.pendingKnocks || []);
           if (Array.isArray(data.rooms)) {
             setRoom((currentRoom) => {
+              const saved = typeof window !== 'undefined' ? localStorage.getItem('kd_room') || '' : '';
               if (currentRoom && data.rooms.some((r) => r.code === currentRoom)) {
+                return currentRoom;
+              }
+              if (currentRoom) {
                 return currentRoom;
               }
               if (roomParam && data.rooms.some((r) => r.code === roomParam)) {
                 return roomParam;
+              }
+              if (roomParam) {
+                return roomParam;
+              }
+              if (saved && data.rooms.some((r) => r.code === saved)) {
+                return saved;
+              }
+              if (saved) {
+                return saved;
+              }
+              if (data.rooms.length > 0) {
+                const first = data.rooms[0].code;
+                if (typeof window !== 'undefined') localStorage.setItem('kd_room', first);
+                return first;
               }
               return '';
             });
@@ -176,6 +194,13 @@ export default function App() {
       fetchRooms();
     }
   }, [isAuthenticated, authToken, fetchRooms]);
+
+  // Keep active room saved in localStorage
+  useEffect(() => {
+    if (room && typeof window !== 'undefined') {
+      localStorage.setItem('kd_room', room);
+    }
+  }, [room]);
 
   // Invisible E2EE Key Derivation in memory using User Password + newly selected Room Code
   useEffect(() => {

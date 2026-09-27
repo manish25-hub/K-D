@@ -29,7 +29,7 @@ function formatDisplayText(raw) {
 }
 
 export function MessageBubble({ message, currentUser, onMediaClick, onContextMenu, onReply, onRetry }) {
-  const isOut = message.sender === currentUser;
+  const isOut = Boolean(currentUser && message.sender && String(message.sender).trim().toLowerCase() === String(currentUser).trim().toLowerCase());
   const displayText = formatDisplayText(message.text);
   const replyDisplayText = formatDisplayText(message.replyTo?.text);
   const [dragOffset, setDragOffset] = useState(0);

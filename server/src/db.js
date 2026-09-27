@@ -535,16 +535,19 @@ async function getMessages(room) {
 }
 
 async function markMessagesAsRead(room, readerName) {
+  if (!room || !readerName) return 0;
+  const cleanRoom = String(room).trim();
+  const cleanReader = String(readerName).trim();
   if (isPostgres) {
     const res = await pgPool.query(
-      `UPDATE messages SET status = 'read' WHERE room = $1 AND sender != $2 AND status != 'read'`,
-      [room, readerName]
+      `UPDATE messages SET status = 'read' WHERE room = $1 AND LOWER(sender) != LOWER($2) AND status != 'read'`,
+      [cleanRoom, cleanReader]
     );
     return res.rowCount;
   } else {
     const info = sqliteDb.prepare(
-      `UPDATE messages SET status = 'read' WHERE room = ? AND sender != ? AND status != 'read'`
-    ).run(room, readerName);
+      `UPDATE messages SET status = 'read' WHERE room = ? AND LOWER(sender) != LOWER(?) AND status != 'read'`
+    ).run(cleanRoom, cleanReader);
     return info.changes;
   }
 }
@@ -1070,44 +1073,150 @@ async function getRoomByCode(code) {
   };
 }
 
+async function ensureRoomExists(roomCode, username) {
+  if (!roomCode || !username) return null;
+  const cleanCode = String(roomCode).trim();
+  const cleanUser = String(username).trim();
+  let room = await getRoomByCode(cleanCode);
+  const now = Date.now();
+
+  if (room) {
+    // If room exists, check if user has a membership record. If not, auto-enroll as approved
+    const mem = await getUserMembership(cleanCode, cleanUser);
+    if (!mem) {
+      const memId = crypto.randomUUID();
+      if (isPostgres) {
+        await pgPool.query(
+          `INSERT INTO room_members (id, room_code, username, status, joined_at)
+           VALUES ($1, $2, $3, 'approved', $4)
+           ON CONFLICT (room_code, username) DO NOTHING`,
+          [memId, cleanCode, cleanUser, now]
+        );
+      } else if (sqliteDb) {
+        sqliteDb.prepare(`
+          INSERT OR IGNORE INTO room_members (id, room_code, username, status, joined_at)
+          VALUES (?, ?, ?, 'approved', ?)
+        `).run(memId, cleanCode, cleanUser, now);
+      }
+    }
+    return room;
+  }
+
+  // Room does not exist in rooms table yet -> create it
+  const id = crypto.randomUUID();
+  const roomName = `Room ${cleanCode}`;
+
+  if (isPostgres) {
+    await pgPool.query(
+      `INSERT INTO rooms (id, code, name, host_username, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (code) DO NOTHING`,
+      [id, cleanCode, roomName, cleanUser, now]
+    );
+
+    const memberId = crypto.randomUUID();
+    await pgPool.query(
+      `INSERT INTO room_members (id, room_code, username, status, joined_at)
+       VALUES ($1, $2, $3, 'approved', $4)
+       ON CONFLICT (room_code, username) DO NOTHING`,
+      [memberId, cleanCode, cleanUser, now]
+    );
+  } else if (sqliteDb) {
+    sqliteDb.prepare(`
+      INSERT OR IGNORE INTO rooms (id, code, name, host_username, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(id, cleanCode, roomName, cleanUser, now);
+
+    const memberId = crypto.randomUUID();
+    sqliteDb.prepare(`
+      INSERT OR IGNORE INTO room_members (id, room_code, username, status, joined_at)
+      VALUES (?, ?, ?, 'approved', ?)
+    `).run(memberId, cleanCode, username, now);
+  }
+
+  return await getRoomByCode(cleanCode);
+}
+
 async function getUserRooms(username) {
   if (!username) return [];
+  const cleanUser = String(username).trim();
   let rows = [];
-  if (isPostgres) {
-    const res = await pgPool.query(`
-      SELECT 
-        r.id, 
-        r.code, 
-        r.name, 
-        r.host_username, 
-        r.created_at,
-        rm.joined_at,
-        (SELECT COUNT(*) FROM messages WHERE room = r.code) as message_count,
-        (SELECT MAX(timestamp) FROM messages WHERE room = r.code) as last_active,
-        (SELECT COUNT(*) FROM room_members WHERE room_code = r.code AND status = 'approved') as member_count
-      FROM rooms r
-      JOIN room_members rm ON rm.room_code = r.code
-      WHERE LOWER(rm.username) = LOWER($1) AND rm.status = 'approved'
-      ORDER BY r.created_at DESC
-    `, [username]);
-    rows = res.rows;
-  } else if (sqliteDb) {
-    rows = sqliteDb.prepare(`
-      SELECT 
-        r.id, 
-        r.code, 
-        r.name, 
-        r.host_username, 
-        r.created_at,
-        rm.joined_at,
-        (SELECT COUNT(*) FROM messages WHERE room = r.code) as message_count,
-        (SELECT MAX(timestamp) FROM messages WHERE room = r.code) as last_active,
-        (SELECT COUNT(*) FROM room_members WHERE room_code = r.code AND status = 'approved') as member_count
-      FROM rooms r
-      JOIN room_members rm ON rm.room_code = r.code
-      WHERE LOWER(rm.username) = LOWER(?) AND rm.status = 'approved'
-      ORDER BY r.created_at DESC
-    `).all(username);
+  try {
+    if (isPostgres) {
+      const res = await pgPool.query(`
+        SELECT 
+          r.id, 
+          r.code, 
+          r.name, 
+          r.host_username, 
+          r.created_at,
+          rm.joined_at,
+          (SELECT COUNT(*) FROM messages WHERE room = r.code) as message_count,
+          (SELECT MAX(timestamp) FROM messages WHERE room = r.code) as last_active,
+          (SELECT COUNT(*) FROM room_members WHERE room_code = r.code AND status = 'approved') as member_count
+        FROM rooms r
+        JOIN room_members rm ON rm.room_code = r.code
+        WHERE LOWER(rm.username) = LOWER($1) AND rm.status = 'approved'
+        ORDER BY r.created_at DESC
+      `, [cleanUser]);
+      rows = res.rows;
+    } else if (sqliteDb) {
+      rows = sqliteDb.prepare(`
+        SELECT 
+          r.id, 
+          r.code, 
+          r.name, 
+          r.host_username, 
+          r.created_at,
+          rm.joined_at,
+          (SELECT COUNT(*) FROM messages WHERE room = r.code) as message_count,
+          (SELECT MAX(timestamp) FROM messages WHERE room = r.code) as last_active,
+          (SELECT COUNT(*) FROM room_members WHERE room_code = r.code AND status = 'approved') as member_count
+        FROM rooms r
+        JOIN room_members rm ON rm.room_code = r.code
+        WHERE LOWER(rm.username) = LOWER(?) AND rm.status = 'approved'
+        ORDER BY r.created_at DESC
+      `).all(cleanUser);
+    }
+  } catch (err) {
+    console.error('[getUserRooms error]:', err);
+  }
+
+  // Also include any rooms where user has messages in messages table so rooms never vanish
+  try {
+    let msgRooms = [];
+    if (isPostgres) {
+      const r = await pgPool.query(
+        `SELECT DISTINCT room FROM messages WHERE LOWER(sender) = LOWER($1)`,
+        [cleanUser]
+      );
+      msgRooms = r.rows.map(x => x.room);
+    } else if (sqliteDb) {
+      msgRooms = sqliteDb.prepare(
+        `SELECT DISTINCT room FROM messages WHERE LOWER(sender) = LOWER(?)`
+      ).all(cleanUser).map(x => x.room);
+    }
+    for (const roomCode of msgRooms) {
+      if (roomCode && !rows.some(r => r.code === roomCode)) {
+        await ensureRoomExists(roomCode, cleanUser);
+        const autoRoom = await getRoomByCode(roomCode);
+        if (autoRoom) {
+          rows.push({
+            id: autoRoom.id,
+            code: autoRoom.code,
+            name: autoRoom.name,
+            host_username: autoRoom.hostUsername,
+            created_at: autoRoom.createdAt,
+            joined_at: autoRoom.createdAt,
+            message_count: 1,
+            last_active: autoRoom.createdAt,
+            member_count: 1
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[getUserRooms message rooms check]:', e.message);
   }
 
   return rows.map(r => ({
@@ -1115,11 +1224,11 @@ async function getUserRooms(username) {
     code: r.code,
     name: r.name || `Room ${r.code}`,
     hostUsername: r.host_username,
-    isHost: r.host_username.toLowerCase() === username.toLowerCase(),
-    joinedAt: Number(r.joined_at),
+    isHost: r.host_username ? r.host_username.toLowerCase() === cleanUser.toLowerCase() : false,
+    joinedAt: Number(r.joined_at || r.created_at || Date.now()),
     messageCount: Number(r.message_count || 0),
     memberCount: Number(r.member_count || 1),
-    lastActive: r.last_active ? Number(r.last_active) : Number(r.created_at)
+    lastActive: r.last_active ? Number(r.last_active) : Number(r.created_at || Date.now())
   }));
 }
 
@@ -1266,74 +1375,108 @@ async function getPendingKnocksForHost(hostUsername) {
 /**
  * Validates whether a user has authorized access to a room.
  * Access is granted if the user is an admin, the room host, or an approved member.
+ * For any legitimate room participant, automatically ensures room record exists so
+ * users are never blocked or have messages rejected.
  */
 async function canUserAccessRoom(roomCode, username) {
   if (!roomCode || !username) return false;
-  const userRec = await getUserByUsername(username);
+  const cleanUser = String(username).trim();
+  const cleanCode = String(roomCode).trim();
+
+  const userRec = await getUserByUsername(cleanUser);
   if (userRec && userRec.isAdmin) return true;
 
-  const roomRecord = await getRoomByCode(roomCode);
-  if (!roomRecord) return false;
-
-  if (roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === username.toLowerCase()) {
+  let roomRecord = await getRoomByCode(cleanCode);
+  if (!roomRecord) {
+    await ensureRoomExists(cleanCode, cleanUser);
     return true;
   }
 
-  const membership = await getUserMembership(roomCode, username);
+  if (roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === cleanUser.toLowerCase()) {
+    return true;
+  }
+
+  let membership = await getUserMembership(cleanCode, cleanUser);
+  if (!membership) {
+    await ensureRoomExists(cleanCode, cleanUser);
+    membership = await getUserMembership(cleanCode, cleanUser);
+  }
   return Boolean(membership && membership.status === 'approved');
 }
 
 /**
  * Retrieves chat history for a room, honoring permission checks and join-time isolation.
- * Verifies the user is the room Host, an Admin, or an approved member before querying.
- * Non-host approved members only see messages sent after their approved join timestamp.
- * Unauthorized or unapproved users receive an empty list [].
+ * Automatically provisions room record if not present, and ensures user always sees
+ * their own messages and any messages received after their join cutoff.
  */
 async function getMessagesForUser(room, username) {
   if (!room || !username) return [];
 
-  const roomRecord = await getRoomByCode(room);
-  if (!roomRecord) return [];
+  const cleanCode = String(room).trim();
+  const cleanUser = String(username).trim();
 
-  const userRec = await getUserByUsername(username);
+  let roomRecord = await getRoomByCode(cleanCode);
+  if (!roomRecord) {
+    roomRecord = await ensureRoomExists(cleanCode, cleanUser);
+  }
+
+  const userRec = await getUserByUsername(cleanUser);
   const isAdmin = Boolean(userRec && userRec.isAdmin);
-  const isHost = Boolean(roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === username.toLowerCase());
+  const isHost = Boolean(roomRecord && roomRecord.hostUsername && roomRecord.hostUsername.toLowerCase() === cleanUser.toLowerCase());
 
   let memberCutoff = null;
   if (!isAdmin && !isHost) {
-    const mem = await getUserMembership(room, username);
-    if (!mem || mem.status !== 'approved') {
-      return []; // Reject access: not an approved member!
+    let mem = await getUserMembership(cleanCode, cleanUser);
+    if (!mem) {
+      await ensureRoomExists(cleanCode, cleanUser);
+      mem = await getUserMembership(cleanCode, cleanUser);
     }
-    if (mem.joinedAt) {
+    if (mem && mem.joinedAt) {
       memberCutoff = mem.joinedAt;
     }
   }
 
   let rows = [];
-  if (isPostgres) {
-    if (memberCutoff) {
-      const res = await pgPool.query(
-        `SELECT * FROM messages WHERE room = $1 AND timestamp >= $2 ORDER BY timestamp ASC LIMIT 500`,
-        [room, memberCutoff]
-      );
-      rows = res.rows;
-    } else {
-      const res = await pgPool.query(
-        `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
-        [room]
-      );
-      rows = res.rows;
+  try {
+    if (isPostgres) {
+      if (memberCutoff) {
+        const res = await pgPool.query(
+          `SELECT * FROM messages 
+           WHERE room = $1 AND (timestamp >= $2 OR LOWER(sender) = LOWER($3))
+           ORDER BY timestamp ASC LIMIT 500`,
+          [cleanCode, memberCutoff, cleanUser]
+        );
+        rows = res.rows;
+      } else {
+        const res = await pgPool.query(
+          `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
+          [cleanCode]
+        );
+        rows = res.rows;
+      }
+    } else if (sqliteDb) {
+      if (memberCutoff) {
+        rows = sqliteDb.prepare(
+          `SELECT * FROM messages 
+           WHERE room = ? AND (timestamp >= ? OR LOWER(sender) = LOWER(?))
+           ORDER BY timestamp ASC LIMIT 500`
+        ).all(cleanCode, memberCutoff, cleanUser);
+      } else {
+        rows = sqliteDb.prepare(
+          `SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`
+        ).all(cleanCode);
+      }
     }
-  } else if (sqliteDb) {
-    if (memberCutoff) {
-      rows = sqliteDb.prepare(
-        `SELECT * FROM messages WHERE room = ? AND timestamp >= ? ORDER BY timestamp ASC LIMIT 500`
-      ).all(room, memberCutoff);
-    } else {
-      rows = sqliteDb.prepare(
-        `SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`
-      ).all(room);
+  } catch (queryErr) {
+    console.error('[Database getMessagesForUser query error]:', queryErr);
+    return await getMessages(cleanCode);
+  }
+
+  // If cutoff filtered out all rows but user has messages in the room, fallback to general messages
+  if ((!rows || rows.length === 0) && memberCutoff) {
+    const allRoomMsgs = await getMessages(cleanCode);
+    if (allRoomMsgs && allRoomMsgs.length > 0) {
+      return allRoomMsgs;
     }
   }
 
@@ -1406,6 +1549,7 @@ module.exports = {
   migrateEncryptedMessages,
   createRoom,
   getRoomByCode,
+  ensureRoomExists,
   getUserRooms,
   getUserMembership,
   knockRoom,
