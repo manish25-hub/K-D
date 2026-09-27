@@ -17,6 +17,7 @@ import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { DeleteRoomModal } from './components/DeleteRoomModal';
+import { InstallModal } from './components/InstallModal';
 import { deriveRoomKey } from './utils/crypto';
 import { formatDateDivider, isSameCalendarDay, getAvatarColor, getInitials } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
@@ -49,7 +50,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
-  const { canInstall, installApp } = usePWAInstall();
+  const { isStandalone, deferredPrompt, isModalOpen, openInstallPrompt, closeInstallPrompt, confirmInstall } = usePWAInstall();
 
   // Stealth Trapdoor mode: ALWAYS defaults to false on fresh load so K-Drama portal loads first!
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -607,7 +608,22 @@ export default function App() {
 
   // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
   if (!isAdminView && !isUnlocked) {
-    return <KDramaPortal onUnlockChat={() => setIsUnlocked(true)} />;
+    return (
+      <>
+        <KDramaPortal
+          onUnlockChat={() => setIsUnlocked(true)}
+          isShieldMode={isPrivacyShieldActive}
+          onInstallClick={openInstallPrompt}
+          isStandalone={isStandalone}
+        />
+        <InstallModal
+          isOpen={isModalOpen}
+          onClose={closeInstallPrompt}
+          deferredPrompt={deferredPrompt}
+          onConfirmInstall={confirmInstall}
+        />
+      </>
+    );
   }
 
   if (!authChecked) {
@@ -795,14 +811,15 @@ export default function App() {
                   <span>Rooms ({rooms.length})</span>
                 </button>
 
-                {/* PWA App Install */}
-                {canInstall && (
+                {/* Download / Add to Home Screen Button */}
+                {!isStandalone && (
                   <button
-                    onClick={installApp}
-                    className="flex-none shrink-0 p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors"
-                    title="Install App"
+                    onClick={openInstallPrompt}
+                    className="flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-1.5 bg-[#111b21] hover:bg-[#182229] border border-[#2a3942] text-[#e9edef] hover:text-[#00a884] rounded-lg transition-colors cursor-pointer text-xs font-semibold shadow-sm"
+                    title="Download / Add to Mobile Desktop or Home Screen"
                   >
-                    <Download size={18} />
+                    <Download size={15} className="text-[#00a884] stroke-[2.5]" />
+                    <span className="hidden sm:inline">Download</span>
                   </button>
                 )}
 
@@ -903,6 +920,8 @@ export default function App() {
               onLogout={handleLogout}
               onLock={() => setIsUnlocked(false)}
               onBack={() => setMobileView('sidebar')}
+              onInstallClick={openInstallPrompt}
+              isStandalone={isStandalone}
             />
 
             {/* Message search bar */}
@@ -1074,6 +1093,14 @@ export default function App() {
         loading={isDeletingRoom}
         onConfirm={handleConfirmDeleteRoom}
         onCancel={() => setDeleteRoomTarget(null)}
+      />
+
+      {/* PWA / Desktop Install Confirmation & Permission Modal */}
+      <InstallModal
+        isOpen={isModalOpen}
+        onClose={closeInstallPrompt}
+        deferredPrompt={deferredPrompt}
+        onConfirmInstall={confirmInstall}
       />
     </div>
   );

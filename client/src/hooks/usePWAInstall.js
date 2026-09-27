@@ -1,29 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [canInstall, setCanInstall] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    // Check if already launched in standalone mobile / PWA display mode
-    const isStandalone = 
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
+    // Check if launched in standalone mobile PWA display mode
+    const standalone = 
+      typeof window !== 'undefined' && (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true
+      );
 
-    if (isStandalone) {
-      setCanInstall(false);
-      return;
-    }
+    setIsStandalone(Boolean(standalone));
 
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);
-      setCanInstall(true);
     };
 
     const handleAppInstalled = () => {
-      setCanInstall(false);
       setDeferredPrompt(null);
+      setIsModalOpen(false);
+      setIsStandalone(true);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -35,27 +35,35 @@ export function usePWAInstall() {
     };
   }, []);
 
-  const installApp = async () => {
-    if (!deferredPrompt) {
-      alert(
-        "To install this app onto your home screen:\n" +
-        "• On Android Chrome: Tap the menu (⋮) and select 'Install app' or 'Add to Home screen'.\n" +
-        "• On iOS Safari: Tap the Share button (⎋) and select 'Add to Home Screen'."
-      );
-      return;
-    }
+  const openInstallPrompt = useCallback(() => {
+    setIsModalOpen(true);
+  }, []);
 
-    try {
-      deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice && choice.outcome === 'accepted') {
-        setCanInstall(false);
+  const closeInstallPrompt = useCallback(() => {
+    setIsModalOpen(false);
+  }, []);
+
+  const confirmInstall = useCallback(async () => {
+    if (deferredPrompt) {
+      try {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          setIsModalOpen(false);
+        }
+        setDeferredPrompt(null);
+      } catch (err) {
+        console.error('PWA install prompt error:', err);
       }
-      setDeferredPrompt(null);
-    } catch (err) {
-      console.error('PWA install prompt error:', err);
     }
-  };
+  }, [deferredPrompt]);
 
-  return { canInstall, installApp };
+  return {
+    isStandalone,
+    deferredPrompt,
+    isModalOpen,
+    openInstallPrompt,
+    closeInstallPrompt,
+    confirmInstall
+  };
 }

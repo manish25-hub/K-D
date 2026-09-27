@@ -18,9 +18,10 @@ export function ChatHeader({
   onDeleteRoom,
   onLogout,
   onLock,
-  onBack
+  onBack,
+  onInstallClick,
+  isStandalone = false
 }) {
-  const { canInstall, installApp } = usePWAInstall();
   const [isCopied, setIsCopied] = useState(false);
 
   const copyRoomInvite = () => {
@@ -98,13 +99,13 @@ export function ChatHeader({
           </button>
         )}
 
-        {canInstall && (
+        {!isStandalone && onInstallClick && (
           <button
-            onClick={installApp}
-            className="flex-none shrink-0 p-1.5 sm:p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors relative group"
-            title="Install App (Add to Home Screen)"
+            onClick={onInstallClick}
+            className="flex-none shrink-0 p-1.5 sm:p-2 hover:bg-[#111b21]/60 text-[#aebac1] hover:text-[#00a884] rounded-full transition-colors relative group cursor-pointer"
+            title="Download / Add to Desktop & Mobile Home Screen"
           >
-            <Download size={18} />
+            <Download size={18} className="stroke-[2.5]" />
           </button>
         )}
         <button onClick={onToggleSearch} className="p-2 hover:bg-[#111b21]/60 hover:text-[#e9edef] rounded-full transition-colors" title="Search in chat">

@@ -284,7 +284,7 @@ const GENRES = [
   { id: 'melodrama', label: 'Melodrama' }
 ];
 
-export function KDramaPortal({ onUnlockChat, isShieldMode = false }) {
+export function KDramaPortal({ onUnlockChat, isShieldMode = false, onInstallClick, isStandalone = false }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('all');
   const [activeModalDrama, setActiveModalDrama] = useState(null);
@@ -515,14 +515,14 @@ export function KDramaPortal({ onUnlockChat, isShieldMode = false }) {
           </form>
 
           {/* Clean In-App Download / Add To Home Screen Button */}
-          {showInstallBtn && (
+          {!isStandalone && (
             <button
               type="button"
-              onClick={handleInstallClick}
-              title="Add KD-Drama to Home Screen"
-              className="flex-none shrink-0 flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800/90 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500/60 text-slate-300 hover:text-emerald-400 transition-all shadow-md active:scale-95"
+              onClick={onInstallClick || handleInstallClick}
+              title="Add KD-Drama to Mobile Desktop / Home Screen"
+              className="flex-none shrink-0 flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800/90 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500/60 text-slate-300 hover:text-emerald-400 transition-all shadow-md active:scale-95 cursor-pointer"
             >
-              <Download className="w-4 h-4 transition-transform group-hover:translate-y-0.5" />
+              <Download className="w-4 h-4 stroke-[2.5]" />
               <span className="sr-only">Install KD-Drama App</span>
             </button>
           )}
