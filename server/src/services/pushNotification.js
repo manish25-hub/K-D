@@ -53,8 +53,16 @@ async function sendStealthPushNotification(pushSubscription, deleteSubscriptionB
     url: '/'
   });
 
+  const pushOptions = {
+    TTL: 86400,
+    headers: {
+      Urgency: 'high',
+      Topic: 'kd-chat-notification-group'
+    }
+  };
+
   try {
-    await webpush.sendNotification(pushSubscription, payload);
+    await webpush.sendNotification(pushSubscription, payload, pushOptions);
   } catch (err) {
     // 404 or 410 indicates the subscription has expired or is no longer valid
     if (err.statusCode === 404 || err.statusCode === 410) {

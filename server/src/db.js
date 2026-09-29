@@ -278,6 +278,8 @@ function isCiphertextString(str) {
   if (!str || typeof str !== 'string') return false;
   if (str.includes(' ')) return false;
   if (str.length < 24) return false;
+  // Multi-byte Unicode / emojis are strictly user plaintext and must NEVER be treated as ciphertext
+  if (/[^\x00-\x7F]/.test(str)) return false;
   return /^[A-Za-z0-9+/]+={0,2}$/.test(str);
 }
 

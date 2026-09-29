@@ -41,14 +41,14 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('kd_token') || '');
   const [user, setUser] = useState(() => localStorage.getItem('kd_user') || '');
   const [userPassword, setUserPassword] = useState('');
-  const [room, setRoom] = useState(() => roomParam || '');
+  const [room, setRoom] = useState(() => roomParam || localStorage.getItem('kd_room') || '');
   const [rooms, setRooms] = useState([]);
   const [pendingKnocks, setPendingKnocks] = useState([]);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [deleteRoomTarget, setDeleteRoomTarget] = useState(null);
   const [isDeletingRoom, setIsDeletingRoom] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() => localStorage.getItem('kd_is_admin') === 'true');
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(localStorage.getItem('kd_token')));
   const [authChecked, setAuthChecked] = useState(false);
   const { isStandalone, deferredPrompt, isModalOpen, openInstallPrompt, closeInstallPrompt, confirmInstall } = usePWAInstall();
 
@@ -111,22 +111,36 @@ export default function App() {
   useEffect(() => {
     if (authToken) {
       fetch('/api/auth/me', { headers: { 'Authorization': `Bearer ${authToken}` } })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success && data.user) {
-            setUser(data.user.username);
-            setIsAdmin(Boolean(data.user.isAdmin));
-            setIsAuthenticated(true);
-          } else {
+        .then(async (res) => {
+          if (res.status === 401) {
+            // Strictly ONLY wipe credentials on explicit 401 Unauthorized
             localStorage.removeItem('kd_token');
             localStorage.removeItem('kd_user');
+            localStorage.removeItem('kd_is_admin');
             setAuthToken('');
             setUser('');
             setIsAdmin(false);
+            setIsAuthenticated(false);
+            return;
           }
-          setAuthChecked(true);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.success && data.user) {
+              setUser(data.user.username);
+              setIsAdmin(Boolean(data.user.isAdmin));
+              setIsAuthenticated(true);
+              localStorage.setItem('kd_user', data.user.username);
+              localStorage.setItem('kd_is_admin', String(Boolean(data.user.isAdmin)));
+            }
+          }
+          // Server 502/503 during Render spin-up: preserve active state and token!
         })
-        .catch(() => {
+        .catch((err) => {
+          // Network errors or Render sleeping instance spin-up delay:
+          // Keep cached credentials active so user is never logged out!
+          console.warn('[Auth] Server wake-up delay or network error:', err);
+        })
+        .finally(() => {
           setAuthChecked(true);
         });
     } else {
@@ -198,6 +212,8 @@ export default function App() {
   const handleForceLogout = useCallback((reason) => {
     localStorage.removeItem('kd_token');
     localStorage.removeItem('kd_user');
+    localStorage.removeItem('kd_room');
+    localStorage.removeItem('kd_is_admin');
     setAuthToken('');
     setUser('');
     setUserPassword('');
@@ -293,14 +309,42 @@ export default function App() {
     isNearBottomRef.current = distanceFromBottom <= 150;
   }, []);
 
-  // Automatically snap to bottom on new messages if already anchored or sent by current user
-  useEffect(() => {
-    const lastMsg = messages[messages.length - 1];
-    const isSentByMe = lastMsg && lastMsg.sender === user;
+  const prevMessagesLengthRef = useRef(messages.length);
+  const prevLastMsgIdRef = useRef(messages[messages.length - 1]?.id || null);
 
-    if (isNearBottomRef.current || isSentByMe) {
+  // Automatically snap to bottom strictly ONLY on brand new message additions:
+  // - If sent by current user, smoothly snap to bottom.
+  // - If incoming from peer, snap to bottom ONLY if user is already anchored at bottom (isNearBottomRef.current).
+  // - NEVER snap on read receipts, delivery ticks, deletions, star updates, or typing changes.
+  // - NEVER snap when user has scrolled up to inspect history.
+  useEffect(() => {
+    const prevLen = prevMessagesLengthRef.current;
+    const prevLastId = prevLastMsgIdRef.current;
+    const currentLen = messages.length;
+    const currentLastMsg = messages[currentLen - 1];
+    const currentLastId = currentLastMsg?.id;
+
+    // Update tracking refs
+    prevMessagesLengthRef.current = currentLen;
+    prevLastMsgIdRef.current = currentLastId;
+
+    // Detect if a brand new message payload was actually appended to the active room array
+    const isNewMessageAppended = currentLen > prevLen && currentLastId && currentLastId !== prevLastId;
+
+    if (!isNewMessageAppended) {
+      // Background viewport updates, read receipts, delivery ticks, typing switches -> do NOT scroll
+      return;
+    }
+
+    const isSentByMe = currentLastMsg && currentLastMsg.sender === user;
+
+    if (isSentByMe) {
       requestAnimationFrame(() => {
-        scrollToBottom(isSentByMe ? 'smooth' : 'auto');
+        scrollToBottom('smooth');
+      });
+    } else if (isNearBottomRef.current) {
+      requestAnimationFrame(() => {
+        scrollToBottom('auto');
       });
     }
   }, [messages, user, scrollToBottom]);
@@ -309,6 +353,8 @@ export default function App() {
   useEffect(() => {
     isNearBottomRef.current = true;
     setShowScrollBottom(false);
+    prevMessagesLengthRef.current = 0;
+    prevLastMsgIdRef.current = null;
     requestAnimationFrame(() => {
       scrollToBottom('auto');
     });
@@ -322,6 +368,7 @@ export default function App() {
     setUserPassword(password || '');
     localStorage.setItem('kd_user', authUser.username);
     localStorage.setItem('kd_token', token);
+    localStorage.setItem('kd_is_admin', String(Boolean(authUser.isAdmin)));
     localStorage.removeItem('kd_room');
     setRoom('');
     setIsAuthenticated(true);
@@ -334,6 +381,7 @@ export default function App() {
     setAuthToken(token);
     localStorage.setItem('kd_user', authUser.username);
     localStorage.setItem('kd_token', token);
+    localStorage.setItem('kd_is_admin', 'true');
     setIsAuthenticated(true);
     setIsAdminView(true);
   };
@@ -348,6 +396,7 @@ export default function App() {
     localStorage.removeItem('kd_token');
     localStorage.removeItem('kd_user');
     localStorage.removeItem('kd_room');
+    localStorage.removeItem('kd_is_admin');
     setAuthToken('');
     setUser('');
     setUserPassword('');
@@ -495,6 +544,9 @@ export default function App() {
       } : null
     });
     setReplyToMessage(null);
+    requestAnimationFrame(() => {
+      scrollToBottom('smooth');
+    });
   };
 
   // ── File upload ──
@@ -518,6 +570,9 @@ export default function App() {
         fileSize: data.fileSize
       });
       setPendingFile(null);
+      requestAnimationFrame(() => {
+        scrollToBottom('smooth');
+      });
     } catch (err) {
       console.error('[Upload error]:', err);
       alert('Failed to upload file.');

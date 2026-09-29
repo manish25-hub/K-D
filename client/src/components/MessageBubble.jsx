@@ -22,6 +22,10 @@ function formatDisplayText(raw) {
   if (raw === '[Encrypted Message - Key Mismatch]') {
     return '(Encrypted test message)';
   }
+  // If string contains multi-byte Unicode / emojis, it is valid plain text
+  if (typeof raw === 'string' && /[^\x00-\x7F]/.test(raw)) {
+    return raw;
+  }
   if (typeof raw === 'string' && !raw.includes(' ') && raw.length >= 28 && /^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
     return '(Encrypted test message)';
   }

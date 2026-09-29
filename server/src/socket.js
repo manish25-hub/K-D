@@ -112,9 +112,9 @@ function setupSocketIO(io) {
           return;
         }
 
-        let cleanText = text || '';
+        let cleanText = text != null ? String(text) : '';
         // If an un-refreshed client tab sends encrypted ciphertext with iv, recover plain text on the fly!
-        if (iv || (cleanText && (cleanText.includes(':') || cleanText === '[Encrypted Message - Key Mismatch]'))) {
+        if (!/[^\x00-\x7F]/.test(cleanText) && (iv || (cleanText && (cleanText.includes(':') || cleanText === '[Encrypted Message - Key Mismatch]')))) {
           const decrypted = tryDecryptLegacy(cleanText, iv, cleanRoom);
           if (decrypted) {
             cleanText = decrypted;
