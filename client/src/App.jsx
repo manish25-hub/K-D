@@ -24,7 +24,7 @@ import { subscribeUserToPush } from './utils/pushSubscription';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   UploadCloud, Search, X, ChevronDown, Hash, Plus, DoorOpen,
-  Menu, EyeOff, LogOut, ShieldCheck, Download, Sparkles
+  Menu, EyeOff, LogOut, ShieldCheck, Download, Sparkles, AlertTriangle
 } from 'lucide-react';
 
 function checkIsAdminPath() {
@@ -73,6 +73,7 @@ export default function App() {
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showStarredBar, setShowStarredBar] = useState(true);
+  const [dismissedLimitWarningRoom, setDismissedLimitWarningRoom] = useState(null);
 
   // Context menu state
   const [contextMenu, setContextMenu] = useState(null); // { x, y, message }
@@ -1006,6 +1007,26 @@ export default function App() {
                 onScrollToMessage={scrollToMessage}
                 onClose={() => setShowStarredBar(false)}
               />
+            )}
+
+            {/* Room Message Limit Warning Banner (triggers at 1400+ messages) */}
+            {messages.length >= 1400 && dismissedLimitWarningRoom !== room && (
+              <div className="bg-amber-500/15 border-b border-amber-500/30 px-3 sm:px-4 py-2 flex items-center justify-between gap-2.5 z-10 animate-in slide-in-from-top-1 text-amber-300">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle size={16} className="text-amber-400 shrink-0" />
+                  <p className="text-xs font-medium leading-tight">
+                    <span className="font-bold">Notice:</span> This room has reached <span className="font-bold underline">{messages.length}</span> messages and is approaching the 1,500 text limit!
+                  </p>
+                </div>
+                <button
+                  onClick={() => setDismissedLimitWarningRoom(room)}
+                  className="p-1 text-amber-400 hover:text-amber-200 transition-colors shrink-0"
+                  title="Dismiss alert"
+                  aria-label="Dismiss alert"
+                >
+                  <X size={15} />
+                </button>
+              </div>
             )}
 
             {/* Message Feed */}

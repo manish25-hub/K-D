@@ -551,8 +551,11 @@ async function getMessages(room) {
   let rows = [];
   if (isPostgres && pgPool) {
     try {
+      // Fetch up to 1500 most recent messages, ordered chronologically
       const res = await pgPool.query(
-        `SELECT * FROM messages WHERE room = $1 ORDER BY timestamp ASC LIMIT 500`,
+        `SELECT * FROM (
+           SELECT * FROM messages WHERE room = $1 ORDER BY timestamp DESC LIMIT 1500
+         ) sub ORDER BY timestamp ASC`,
         [cleanRoom]
       );
       rows = res.rows || [];
@@ -564,7 +567,11 @@ async function getMessages(room) {
   // If Postgres was offline or returned empty, check SQLite local store
   if ((!rows || rows.length === 0) && sqliteDb) {
     try {
-      rows = sqliteDb.prepare(`SELECT * FROM messages WHERE room = ? ORDER BY timestamp ASC LIMIT 500`).all(cleanRoom);
+      rows = sqliteDb.prepare(`
+        SELECT * FROM (
+          SELECT * FROM messages WHERE room = ? ORDER BY timestamp DESC LIMIT 1500
+        ) ORDER BY timestamp ASC
+      `).all(cleanRoom);
     } catch (sqliteErr) {
       console.warn('[SQLite getMessages error]:', sqliteErr.message);
     }
