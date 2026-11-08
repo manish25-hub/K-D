@@ -9,30 +9,32 @@ import {
   Search,
   Download,
   X,
-  Music,
   Heart,
-  Share2,
-  Radio,
   Disc3,
   Headphones,
-  Sliders,
-  ListMusic,
-  Sparkles
+  Sparkles,
+  Flame,
+  Radio,
+  Music2,
+  Share2,
+  Check
 } from 'lucide-react';
 
 export const TELUGU_SONGS_DATA = [
   {
     id: 'pushpa-2-kissik',
-    title: 'Kissik (Item Song)',
+    title: 'Kissik',
     movie: 'Pushpa 2: The Rule',
     year: '2024',
     artists: 'Devi Sri Prasad, Sublahshini',
-    duration: '3:45',
+    duration: '0:34',
     category: 'trending',
     categoryLabel: 'Mass Beat • High Voltage',
-    plays: '12.4M',
+    plays: '42.8M',
+    tag: '#1 TRENDING',
+    gradient: 'from-amber-600 via-rose-700 to-purple-900',
     cover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+    audioSrc: '/audio/kissik.wav'
   },
   {
     id: 'devara-chuttamalle',
@@ -40,12 +42,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'Devara: Part 1',
     year: '2024',
     artists: 'Anirudh Ravichander, Shilpa Rao',
-    duration: '3:50',
+    duration: '0:48',
     category: 'melody',
     categoryLabel: 'Romantic Melody • Coastal Vibe',
-    plays: '45.8M',
+    plays: '85.2M',
+    tag: 'ALL-TIME HIT',
+    gradient: 'from-teal-600 via-cyan-700 to-blue-900',
     cover: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3'
+    audioSrc: '/audio/chuttamalle.wav'
   },
   {
     id: 'devara-fear-song',
@@ -53,12 +57,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'Devara: Part 1',
     year: '2024',
     artists: 'Anirudh Ravichander',
-    duration: '3:15',
+    duration: '0:36',
     category: 'trending',
     categoryLabel: 'Bass Heavy • Action Anthem',
-    plays: '28.1M',
+    plays: '39.1M',
+    tag: 'EXPLOSIVE',
+    gradient: 'from-rose-700 via-red-800 to-black',
     cover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3'
+    audioSrc: '/audio/fear-song.wav'
   },
   {
     id: 'kalki-theme',
@@ -66,12 +72,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'Kalki 2898 AD',
     year: '2024',
     artists: 'Santhosh Narayanan, Gowtham Bharadwaj',
-    duration: '4:10',
+    duration: '0:55',
     category: 'devotional',
     categoryLabel: 'Epic Orchestral • Chants',
-    plays: '31.5M',
+    plays: '51.4M',
+    tag: 'MYTHOLOGICAL',
+    gradient: 'from-yellow-600 via-amber-800 to-stone-950',
     cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3'
+    audioSrc: '/audio/kalki-theme.wav'
   },
   {
     id: 'guntur-kaaram-kurchi',
@@ -79,12 +87,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'Guntur Kaaram',
     year: '2024',
     artists: 'Thaman S, Sri Krishna, Sahithi Chaganti',
-    duration: '3:35',
+    duration: '0:33',
     category: 'trending',
     categoryLabel: 'Spicy Dance • Super Mass',
-    plays: '68.9M',
+    plays: '94.6M',
+    tag: 'BLOCKBUSTER',
+    gradient: 'from-orange-600 via-red-700 to-zinc-900',
     cover: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3'
+    audioSrc: '/audio/kurchi.wav'
   },
   {
     id: 'hi-nanna-samayama',
@@ -92,12 +102,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'Hi Nanna',
     year: '2023',
     artists: 'Hesham Abdul Wahab, Anurag Kulkarni',
-    duration: '4:02',
+    duration: '0:52',
     category: 'melody',
     categoryLabel: 'Soulful Melody • Acoustic',
-    plays: '24.7M',
+    plays: '38.7M',
+    tag: 'FEEL GOOD',
+    gradient: 'from-indigo-600 via-purple-700 to-slate-900',
     cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3'
+    audioSrc: '/audio/samayama.wav'
   },
   {
     id: 'rrr-naatu-naatu',
@@ -105,12 +117,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'RRR',
     year: '2022',
     artists: 'M. M. Keeravani, Rahul Sipligunj, Kaala Bhairava',
-    duration: '3:34',
+    duration: '0:30',
     category: 'party',
     categoryLabel: 'Oscar Winning • High Energy Folk',
-    plays: '110.2M',
+    plays: '150.8M',
+    tag: 'OSCAR WINNER',
+    gradient: 'from-emerald-600 via-amber-600 to-stone-900',
     cover: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3'
+    audioSrc: '/audio/naatu-naatu.wav'
   },
   {
     id: 'hanuman-poolamme',
@@ -118,12 +132,14 @@ export const TELUGU_SONGS_DATA = [
     movie: 'Hanu-Man',
     year: '2024',
     artists: 'Gowra Hari, Sai Charan',
-    duration: '3:20',
+    duration: '0:45',
     category: 'melody',
     categoryLabel: 'Village Folk Melody • Romantic',
-    plays: '19.4M',
+    plays: '29.3M',
+    tag: 'SWEET MELODY',
+    gradient: 'from-lime-600 via-teal-700 to-slate-900',
     cover: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=600&auto=format&fit=crop&q=80',
-    audioSrc: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+    audioSrc: '/audio/poolamme.wav'
   }
 ];
 
@@ -131,13 +147,13 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
   const [currentSongIndex, setCurrentSongIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(225);
+  const [duration, setDuration] = useState(34);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isMuted, setIsMuted] = useState(false);
-  const [volume, setVolume] = useState(0.85);
-  const [favoriteIds, setFavoriteIds] = useState(['pushpa-2-kissik', 'devara-chuttamalle']);
-  const [showQueue, setShowQueue] = useState(false);
+  const [volume, setVolume] = useState(0.9);
+  const [favoriteIds, setFavoriteIds] = useState(['pushpa-2-kissik', 'devara-chuttamalle', 'guntur-kaaram-kurchi']);
+  const [shareToast, setShareToast] = useState('');
 
   // Audio HTML5 ref
   const audioRef = useRef(null);
@@ -173,52 +189,60 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
       handleNextSong();
     };
 
+    const handlePlay = () => setIsPlaying(true);
+    const handlePause = () => setIsPlaying(false);
+
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
     };
   }, [currentSongIndex]);
 
   const handlePlaySong = (index) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
     if (index === currentSongIndex) {
       if (isPlaying) {
-        audioRef.current?.pause();
-        setIsPlaying(false);
+        audio.pause();
       } else {
-        audioRef.current?.play().catch(() => {});
-        setIsPlaying(true);
+        audio.play().catch(err => console.log('Audio play error:', err));
       }
       return;
     }
 
     setCurrentSongIndex(index);
-    setIsPlaying(true);
-    if (audioRef.current) {
-      audioRef.current.src = TELUGU_SONGS_DATA[index].audioSrc;
-      audioRef.current.play().catch(() => {});
-    }
+    audio.src = TELUGU_SONGS_DATA[index].audioSrc;
+    audio.currentTime = 0;
+    audio.play().catch(err => console.log('Audio switch error:', err));
   };
 
   const handleNextSong = () => {
     const nextIdx = (currentSongIndex + 1) % TELUGU_SONGS_DATA.length;
     setCurrentSongIndex(nextIdx);
-    setIsPlaying(true);
-    if (audioRef.current) {
-      audioRef.current.src = TELUGU_SONGS_DATA[nextIdx].audioSrc;
-      audioRef.current.play().catch(() => {});
+    const audio = audioRef.current;
+    if (audio) {
+      audio.src = TELUGU_SONGS_DATA[nextIdx].audioSrc;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
     }
   };
 
   const handlePrevSong = () => {
     const prevIdx = (currentSongIndex - 1 + TELUGU_SONGS_DATA.length) % TELUGU_SONGS_DATA.length;
     setCurrentSongIndex(prevIdx);
-    setIsPlaying(true);
-    if (audioRef.current) {
-      audioRef.current.src = TELUGU_SONGS_DATA[prevIdx].audioSrc;
-      audioRef.current.play().catch(() => {});
+    const audio = audioRef.current;
+    if (audio) {
+      audio.src = TELUGU_SONGS_DATA[prevIdx].audioSrc;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
     }
   };
 
@@ -236,6 +260,11 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
     );
   };
 
+  const handleShare = (songTitle) => {
+    setShareToast(`Link copied for ${songTitle}`);
+    setTimeout(() => setShareToast(''), 3000);
+  };
+
   const formatSecToMin = (sec) => {
     if (!sec || isNaN(sec)) return '0:00';
     const m = Math.floor(sec / 60);
@@ -245,7 +274,6 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
 
   // ── Long-Press Event Handlers on Top-Left Logo ──
   const startLongPress = (e) => {
-    // If multiple touches, ignore
     if (e.touches && e.touches.length > 1) return;
 
     setPressProgress(0);
@@ -255,10 +283,9 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
       const elapsed = Date.now() - startTime;
       const pct = Math.min(100, Math.round((elapsed / PRESS_DURATION_MS) * 100));
       setPressProgress(pct);
-    }, 50);
+    }, 40);
 
     pressTimerRef.current = setTimeout(() => {
-      // Trigger subtle vibration if mobile supports it
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
         navigator.vibrate([40, 30, 40]);
       }
@@ -290,16 +317,24 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
   });
 
   return (
-    <div className="h-screen w-screen bg-[#070b12] text-slate-100 flex flex-col overflow-y-auto overflow-x-hidden select-none font-sans pb-28 sm:pb-32">
-      {/* Hidden native HTML5 Audio player engine */}
+    <div className="h-screen w-screen bg-[#070b10] text-slate-100 flex flex-col overflow-y-auto overflow-x-hidden select-none font-sans pb-32 sm:pb-36">
+      {/* Native HTML5 Audio Element */}
       <audio
         ref={audioRef}
         src={currentSong.audioSrc}
-        preload="metadata"
+        preload="auto"
       />
 
+      {/* Share Toast */}
+      {shareToast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-slate-950 font-bold text-xs px-4 py-2 rounded-full shadow-2xl flex items-center gap-1.5 animate-in fade-in slide-in-from-top-2">
+          <Check size={14} className="stroke-[3]" />
+          <span>{shareToast}</span>
+        </div>
+      )}
+
       {/* ── TOP HEADER / BRAND BAR ── */}
-      <header className="sticky top-0 z-40 bg-[#070b12]/95 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-6 md:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4 shadow-xl flex-nowrap w-full">
+      <header className="sticky top-0 z-40 bg-[#070b10]/95 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-6 md:px-8 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 shadow-xl flex-nowrap w-full">
         {/* Brand with Secret Long-Press Gateway */}
         <div className="flex items-center gap-2 sm:gap-4 shrink-0 flex-nowrap">
           <div
@@ -310,19 +345,21 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
             onTouchEnd={cancelLongPress}
             onTouchCancel={cancelLongPress}
             title="TeluguTunes - Stream Telugu Hits"
-            className="relative flex items-center gap-2 cursor-pointer group shrink-0 active:scale-95 transition-transform select-none"
+            className="relative flex items-center gap-2.5 cursor-pointer group shrink-0 active:scale-95 transition-transform select-none"
           >
-            {/* Visual disc icon with progress ring during long press */}
-            <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-700 flex items-center justify-center shadow-md shadow-emerald-950/60 shrink-0 overflow-hidden">
-              <Disc3 className={`w-4 h-4 sm:w-5 sm:h-5 text-white ${isPlaying ? 'animate-spin' : ''}`} style={{ animationDuration: '4s' }} />
+            {/* Custom SVG logo with animated glow ring */}
+            <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-cyan-500 p-0.5 shadow-lg shadow-emerald-500/25 shrink-0 overflow-hidden">
+              <div className="w-full h-full bg-[#05171a] rounded-[14px] flex items-center justify-center relative overflow-hidden">
+                <Disc3 className={`w-5 h-5 sm:w-6 sm:h-6 text-emerald-400 ${isPlaying ? 'animate-spin' : ''}`} style={{ animationDuration: '3.5s' }} />
 
-              {/* Secret countdown halo fill: only active while holding */}
-              {pressProgress > 0 && (
-                <div
-                  className="absolute inset-0 bg-emerald-400/35 transition-all pointer-events-none"
-                  style={{ height: `${pressProgress}%` }}
-                />
-              )}
+                {/* Secret long-press charging indicator */}
+                {pressProgress > 0 && (
+                  <div
+                    className="absolute inset-0 bg-emerald-400/40 transition-all pointer-events-none"
+                    style={{ height: `${pressProgress}%` }}
+                  />
+                )}
+              </div>
             </div>
 
             <div className="flex flex-col leading-tight">
@@ -330,12 +367,12 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
                 <span className="font-extrabold text-base sm:text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 whitespace-nowrap">
                   TELUGU<span className="text-white">TUNES</span>
                 </span>
-                <span className="px-1.5 py-0.2 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-bold rounded uppercase tracking-wider">
-                  HQ
+                <span className="px-1.5 py-0.2 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[9px] font-extrabold rounded uppercase tracking-wider">
+                  FLAC
                 </span>
               </div>
               <span className="hidden sm:block text-[9.5px] uppercase tracking-widest text-slate-400 font-semibold whitespace-nowrap">
-                Tollywood Audio Hub
+                Tollywood Audio Master
               </span>
             </div>
           </div>
@@ -344,29 +381,29 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
           <nav className="hidden md:flex items-center gap-4 text-xs font-medium text-slate-400 ml-4">
             <button
               onClick={() => setSelectedCategory('all')}
-              className={`hover:text-emerald-400 transition-colors ${selectedCategory === 'all' ? 'text-white font-semibold' : ''}`}
+              className={`hover:text-emerald-400 transition-colors ${selectedCategory === 'all' ? 'text-white font-bold' : ''}`}
             >
               Trending Hits
             </button>
             <button
               onClick={() => setSelectedCategory('melody')}
-              className={`hover:text-emerald-400 transition-colors ${selectedCategory === 'melody' ? 'text-white font-semibold' : ''}`}
+              className={`hover:text-emerald-400 transition-colors ${selectedCategory === 'melody' ? 'text-white font-bold' : ''}`}
             >
               Melodies
             </button>
             <button
               onClick={() => setSelectedCategory('party')}
-              className={`hover:text-emerald-400 transition-colors ${selectedCategory === 'party' ? 'text-white font-semibold' : ''}`}
+              className={`hover:text-emerald-400 transition-colors ${selectedCategory === 'party' ? 'text-white font-bold' : ''}`}
             >
-              Party & Mass
+              Mass Beats
             </button>
             <button
               onClick={() => setSelectedCategory('favorites')}
-              className={`hover:text-emerald-400 transition-colors flex items-center gap-1 ${selectedCategory === 'favorites' ? 'text-white font-semibold' : ''}`}
+              className={`hover:text-emerald-400 transition-colors flex items-center gap-1 ${selectedCategory === 'favorites' ? 'text-white font-bold' : ''}`}
             >
               <span>Favorites</span>
               {favoriteIds.length > 0 && (
-                <span className="px-1.5 py-0.2 bg-emerald-600 text-white rounded-full text-[10px]">
+                <span className="px-1.5 py-0.2 bg-emerald-600 text-white rounded-full text-[10px] font-bold">
                   {favoriteIds.length}
                 </span>
               )}
@@ -381,8 +418,8 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search songs, movies..."
-              className="w-full bg-slate-900/90 border border-slate-700/80 rounded-full pl-7 sm:pl-8 pr-6 py-1 sm:py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500/80 focus:ring-1 focus:ring-emerald-500/30 transition-all shadow-inner"
+              placeholder="Search Telugu songs..."
+              className="w-full bg-slate-900/90 border border-slate-700/80 rounded-full pl-7 sm:pl-8 pr-6 py-1 sm:py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30 transition-all shadow-inner"
             />
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             {searchQuery && (
@@ -408,66 +445,100 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
             </button>
           )}
 
-          <div className="flex-none shrink-0 w-7 h-7 rounded-full bg-gradient-to-tr from-teal-700 to-emerald-600 flex items-center justify-center font-bold text-[10px] text-white shadow-md border border-emerald-400/30">
+          <div className="flex-none shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-500 flex items-center justify-center font-bold text-[10.5px] sm:text-xs text-slate-950 shadow-md border border-emerald-400/40">
             TT
           </div>
         </div>
       </header>
 
-      {/* ── HERO BANNER: NOW PLAYING SPOTLIGHT ── */}
-      <section className="relative w-full min-h-[260px] sm:min-h-[300px] flex items-end pb-8 sm:pb-10 px-4 sm:px-12 overflow-hidden border-b border-slate-800/60">
+      {/* ── HERO BANNER: SPOTLIGHT NOW PLAYING ── */}
+      <section className="relative w-full min-h-[300px] sm:min-h-[340px] flex items-end pb-8 sm:pb-10 px-4 sm:px-12 overflow-hidden border-b border-slate-800/60">
+        {/* Dynamic Gradient Backdrop */}
+        <div className={`absolute inset-0 bg-gradient-to-br ${currentSong.gradient} opacity-40`} />
+        
+        {/* Cover Art Backdrop with Smooth Vignette */}
         <div className="absolute inset-0">
           <img
             src={currentSong.cover}
             alt={currentSong.title}
-            className="w-full h-full object-cover object-center transform scale-105 filter brightness-[0.35] contrast-[1.15]"
+            className="w-full h-full object-cover object-center transform scale-110 filter brightness-[0.28] contrast-[1.2] blur-[2px]"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/70 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#070b12] via-[#070b12]/50 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#070b10] via-[#070b10]/70 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#070b10] via-[#070b10]/50 to-transparent" />
         </div>
 
-        <div className="relative z-10 max-w-2xl space-y-2 sm:space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <span className="px-2.5 py-0.5 bg-emerald-600 text-white rounded text-[10px] font-bold tracking-wider uppercase flex items-center gap-1 shadow-md">
-              <Sparkles size={11} />
-              {currentSong.categoryLabel}
+        {/* Featured Content Layout */}
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-6 w-full max-w-5xl">
+          {/* Square Album Vinyl Preview */}
+          <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-2xl overflow-hidden shadow-2xl border-2 border-emerald-500/40 shrink-0 group">
+            <img
+              src={currentSong.cover}
+              alt={currentSong.title}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+            <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+              <div className={`w-10 h-10 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-xl ${isPlaying ? 'scale-110' : ''}`}>
+                {isPlaying ? <Pause size={18} className="fill-slate-950" /> : <Play size={18} className="fill-slate-950 ml-0.5" />}
+              </div>
+            </div>
+            {/* Tag Badge */}
+            <span className="absolute top-1.5 left-1.5 px-2 py-0.5 bg-black/80 backdrop-blur-xs text-[9px] font-black text-emerald-300 rounded uppercase tracking-wider">
+              {currentSong.tag}
             </span>
-            <span className="text-slate-400">• {currentSong.year} • {currentSong.plays} streams</span>
           </div>
 
-          <div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight drop-shadow-md">
-              {currentSong.title}
-            </h1>
-            <p className="text-sm sm:text-base text-emerald-400 font-semibold drop-shadow-sm mt-0.5">
-              {currentSong.movie} — <span className="text-slate-300 font-normal">{currentSong.artists}</span>
-            </p>
-          </div>
+          {/* Song Metadata Details */}
+          <div className="space-y-2 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="px-2.5 py-0.5 bg-emerald-600/90 text-white rounded text-[10px] font-bold tracking-wider uppercase flex items-center gap-1 shadow-md">
+                <Flame size={12} className="text-amber-300" />
+                {currentSong.categoryLabel}
+              </span>
+              <span className="text-slate-400">• {currentSong.year} • {currentSong.plays} streams</span>
+            </div>
 
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              onClick={() => handlePlaySong(currentSongIndex)}
-              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm rounded-full flex items-center gap-2 shadow-lg shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer"
-            >
-              {isPlaying ? <Pause size={16} className="fill-slate-950" /> : <Play size={16} className="fill-slate-950" />}
-              <span>{isPlaying ? 'Pause Song' : 'Listen Now'}</span>
-            </button>
+            <div>
+              <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight drop-shadow-md">
+                {currentSong.title}
+              </h1>
+              <p className="text-sm sm:text-base text-emerald-400 font-semibold drop-shadow-sm mt-0.5">
+                {currentSong.movie} — <span className="text-slate-300 font-normal">{currentSong.artists}</span>
+              </p>
+            </div>
 
-            <button
-              onClick={() => toggleFavorite(currentSong.id)}
-              className={`p-2.5 rounded-full border border-slate-700 bg-slate-900/80 hover:bg-slate-800 transition-colors active:scale-95 ${
-                favoriteIds.includes(currentSong.id) ? 'text-rose-500 border-rose-500/40' : 'text-slate-300'
-              }`}
-              title="Add to Favorites"
-            >
-              <Heart size={16} className={favoriteIds.includes(currentSong.id) ? 'fill-rose-500' : ''} />
-            </button>
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                onClick={() => handlePlaySong(currentSongIndex)}
+                className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm rounded-full flex items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95 transition-all cursor-pointer"
+              >
+                {isPlaying ? <Pause size={17} className="fill-slate-950" /> : <Play size={17} className="fill-slate-950" />}
+                <span>{isPlaying ? 'Pause Audio' : 'Play Song'}</span>
+              </button>
+
+              <button
+                onClick={() => toggleFavorite(currentSong.id)}
+                className={`p-2.5 rounded-full border border-slate-700 bg-slate-900/80 hover:bg-slate-800 transition-colors active:scale-95 ${
+                  favoriteIds.includes(currentSong.id) ? 'text-rose-500 border-rose-500/40' : 'text-slate-300'
+                }`}
+                title="Add to Favorites"
+              >
+                <Heart size={16} className={favoriteIds.includes(currentSong.id) ? 'fill-rose-500' : ''} />
+              </button>
+
+              <button
+                onClick={() => handleShare(currentSong.title)}
+                className="p-2.5 rounded-full border border-slate-700 bg-slate-900/80 hover:bg-slate-800 text-slate-300 transition-colors active:scale-95"
+                title="Share Song"
+              >
+                <Share2 size={16} />
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── MOBILE CATEGORY PILLS ── */}
-      <section className="px-4 sm:px-12 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-slate-800/60 bg-[#070b12]/60">
+      <section className="px-4 sm:px-12 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-slate-800/60 bg-[#070b10]/60">
         {[
           { key: 'all', label: 'All Hits' },
           { key: 'trending', label: '🔥 Trending' },
@@ -479,9 +550,9 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
           <button
             key={cat.key}
             onClick={() => setSelectedCategory(cat.key)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
               selectedCategory === cat.key
-                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/25'
                 : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700/60'
             }`}
           >
@@ -494,17 +565,17 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
       <main className="px-4 sm:px-12 py-6 max-w-7xl mx-auto w-full space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
               <Headphones className="w-5 h-5 text-emerald-400" />
               <span>Tollywood Hot Tracks (2024 - 2026)</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">High definition 320kbps Dolby master audio</p>
+            <p className="text-xs text-slate-400 mt-0.5">High definition master audio playback enabled</p>
           </div>
-          <span className="text-xs text-slate-500">{filteredSongs.length} Songs</span>
+          <span className="text-xs text-slate-500 font-semibold">{filteredSongs.length} Songs</span>
         </div>
 
         {/* Songs Row / Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
           {filteredSongs.map((song) => {
             const songIndex = TELUGU_SONGS_DATA.findIndex((s) => s.id === song.id);
             const isThisPlaying = isPlaying && songIndex === currentSongIndex;
@@ -514,29 +585,35 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
               <div
                 key={song.id}
                 onClick={() => handlePlaySong(songIndex)}
-                className={`group relative bg-slate-900/60 hover:bg-slate-800/80 border ${
-                  isThisCurrent ? 'border-emerald-500/80 bg-emerald-950/20 shadow-lg shadow-emerald-950/40' : 'border-slate-800/80'
-                } rounded-xl p-3 flex flex-col justify-between transition-all duration-200 cursor-pointer hover:-translate-y-0.5`}
+                className={`group relative bg-slate-900/70 hover:bg-slate-850/90 border ${
+                  isThisCurrent ? 'border-emerald-500/90 bg-emerald-950/25 shadow-xl shadow-emerald-950/50' : 'border-slate-800/80 hover:border-slate-700'
+                } rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 cursor-pointer hover:-translate-y-1`}
               >
-                <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-slate-800 mb-3">
+                <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-slate-800 mb-3 shadow-inner">
                   <img
                     src={song.cover}
                     alt={song.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 filter contrast-[1.05]"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 filter contrast-[1.08]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80" />
+                  
+                  {/* Subtle Gradient Overlay */}
+                  <div className={`absolute inset-0 bg-gradient-to-t ${song.gradient} opacity-20`} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
 
                   {/* Play Overlay Button */}
-                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">
-                    <div className="w-11 h-11 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-xl transform scale-90 group-hover:scale-100 transition-transform">
-                      {isThisPlaying ? <Pause size={20} className="fill-slate-950" /> : <Play size={20} className="fill-slate-950 ml-0.5" />}
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/35">
+                    <div className="w-12 h-12 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-xl transform scale-90 group-hover:scale-100 transition-transform">
+                      {isThisPlaying ? <Pause size={22} className="fill-slate-950" /> : <Play size={22} className="fill-slate-950 ml-0.5" />}
                     </div>
                   </div>
 
                   {/* Top Badges */}
-                  <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur-xs text-[9.5px] font-bold text-emerald-400 rounded border border-emerald-500/20">
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 bg-black/75 backdrop-blur-xs text-[9.5px] font-black text-emerald-400 rounded-md border border-emerald-500/30">
                       {song.year}
+                    </span>
+                    <span className="px-2 py-0.5 bg-emerald-600/90 text-white text-[9px] font-extrabold rounded-md uppercase tracking-wider">
+                      {song.tag}
                     </span>
                   </div>
 
@@ -546,14 +623,14 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
                       e.stopPropagation();
                       toggleFavorite(song.id);
                     }}
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 backdrop-blur-xs text-slate-300 hover:text-rose-400 transition-colors"
+                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/60 backdrop-blur-xs text-slate-300 hover:text-rose-400 transition-colors"
                   >
-                    <Heart size={13} className={favoriteIds.includes(song.id) ? 'fill-rose-500 text-rose-500' : ''} />
+                    <Heart size={14} className={favoriteIds.includes(song.id) ? 'fill-rose-500 text-rose-500' : ''} />
                   </button>
 
-                  <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px] text-slate-300">
-                    <span className="font-medium text-emerald-300 truncate max-w-[140px]">{song.movie}</span>
-                    <span className="font-mono">{song.duration}</span>
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] text-slate-300 font-medium">
+                    <span className="text-emerald-300 truncate max-w-[140px] font-bold">{song.movie}</span>
+                    <span className="font-mono text-xs text-slate-400">{song.duration}</span>
                   </div>
                 </div>
 
@@ -579,19 +656,19 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
       </main>
 
       {/* ── PERSISTENT BOTTOM FLOATING MUSIC PLAYER BAR ── */}
-      <footer className="fixed bottom-0 left-0 right-0 z-50 bg-[#0b1118]/95 backdrop-blur-md border-t border-slate-800/90 px-3 sm:px-6 py-2.5 sm:py-3 shadow-2xl flex flex-col gap-1.5">
+      <footer className="fixed bottom-0 left-0 right-0 z-50 bg-[#060e13]/95 backdrop-blur-lg border-t border-slate-800/90 px-3 sm:px-6 py-2.5 sm:py-3 shadow-2xl flex flex-col gap-1.5">
         {/* Scrubber Progress Bar */}
-        <div className="flex items-center gap-2 w-full max-w-4xl mx-auto">
+        <div className="flex items-center gap-2.5 w-full max-w-4xl mx-auto">
           <span className="text-[10px] font-mono text-slate-400 w-8 text-right">
             {formatSecToMin(currentTime)}
           </span>
           <input
             type="range"
             min="0"
-            max={duration || 100}
+            max={duration || 34}
             value={currentTime}
             onChange={handleSeek}
-            className="flex-1 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500 hover:accent-emerald-400"
+            className="flex-1 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500 hover:accent-emerald-400"
           />
           <span className="text-[10px] font-mono text-slate-400 w-8">
             {formatSecToMin(duration)}
@@ -605,13 +682,13 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
             <img
               src={currentSong.cover}
               alt={currentSong.title}
-              className={`w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover shrink-0 border border-slate-700/60 shadow-md ${
-                isPlaying ? 'ring-1 ring-emerald-500/80' : ''
+              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-cover shrink-0 border border-slate-700/60 shadow-md ${
+                isPlaying ? 'ring-2 ring-emerald-500/80 animate-pulse' : ''
               }`}
             />
             <div className="min-w-0 flex-1">
               <h4 className="text-xs sm:text-sm font-bold text-white truncate">{currentSong.title}</h4>
-              <p className="text-[10.5px] sm:text-xs text-emerald-400 truncate font-medium">
+              <p className="text-[10.5px] sm:text-xs text-emerald-400 truncate font-semibold">
                 {currentSong.movie} • <span className="text-slate-400 font-normal">{currentSong.artists}</span>
               </p>
             </div>
@@ -620,26 +697,26 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
               onClick={() => toggleFavorite(currentSong.id)}
               className="text-slate-400 hover:text-rose-400 p-1 shrink-0 hidden sm:block"
             >
-              <Heart size={15} className={favoriteIds.includes(currentSong.id) ? 'fill-rose-500 text-rose-500' : ''} />
+              <Heart size={16} className={favoriteIds.includes(currentSong.id) ? 'fill-rose-500 text-rose-500' : ''} />
             </button>
           </div>
 
           {/* Central Playback Buttons */}
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             <button
               onClick={handlePrevSong}
               className="p-1.5 sm:p-2 text-slate-300 hover:text-white transition-colors cursor-pointer active:scale-95"
               title="Previous Track"
             >
-              <SkipBack size={18} />
+              <SkipBack size={19} />
             </button>
 
             <button
               onClick={() => handlePlaySong(currentSongIndex)}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/25 active:scale-90 transition-all cursor-pointer"
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/30 active:scale-90 transition-all cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
-              {isPlaying ? <Pause size={19} className="fill-slate-950" /> : <Play size={19} className="fill-slate-950 ml-0.5" />}
+              {isPlaying ? <Pause size={21} className="fill-slate-950" /> : <Play size={21} className="fill-slate-950 ml-0.5" />}
             </button>
 
             <button
@@ -647,7 +724,7 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
               className="p-1.5 sm:p-2 text-slate-300 hover:text-white transition-colors cursor-pointer active:scale-95"
               title="Next Track"
             >
-              <SkipForward size={18} />
+              <SkipForward size={19} />
             </button>
           </div>
 
@@ -657,7 +734,7 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
               onClick={() => setIsMuted((p) => !p)}
               className="p-1 text-slate-400 hover:text-white transition-colors"
             >
-              {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {isMuted || volume === 0 ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
 
             <input
@@ -670,7 +747,7 @@ export function TeluguMusicPortal({ onUnlockChat, isShieldMode = false, onInstal
                 setVolume(parseFloat(e.target.value));
                 if (isMuted) setIsMuted(false);
               }}
-              className="w-16 sm:w-24 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500 hidden sm:block"
+              className="w-16 sm:w-24 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500 hidden sm:block"
             />
           </div>
         </div>
