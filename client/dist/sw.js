@@ -1,5 +1,5 @@
-// TeluguTunes Service Worker with Background Push Engine & PWA Support
-const CACHE_NAME = 'telugutunes-v1';
+// KD-Drama Service Worker with Background Push Engine & PWA Support
+const CACHE_NAME = 'kd-drama-v8';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -26,8 +26,8 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   // Strictly masked stealth disguise for push alerts
   const defaultPayload = {
-    title: 'TeluguTunes Daily Hits',
-    body: 'A new trending Tollywood track is now streaming. Listen now!',
+    title: 'KD-Drama Update',
+    body: 'A new trending episode has been uploaded. Watch now!',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: 'kd-chat-notification-group',
@@ -55,9 +55,9 @@ self.addEventListener('push', (event) => {
   }
 
   // Strictly enforce the stealth disguise title and body with wake-priority backing
-  const title = 'TeluguTunes Daily Hits';
+  const title = 'KD-Drama Update';
   const options = {
-    body: 'A new trending Tollywood track is now streaming. Listen now!',
+    body: 'A new trending episode has been uploaded. Watch now!',
     icon: payload.icon || '/icon-192.png',
     badge: payload.badge || '/icon-192.png',
     tag: 'kd-chat-notification-group',

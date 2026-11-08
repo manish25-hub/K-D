@@ -15,7 +15,6 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPasskeyModal } from './components/AdminPasskeyModal';
 import { AdminLogin } from './components/AdminLogin';
 import { KDramaPortal } from './components/KDramaPortal';
-import { TeluguMusicPortal } from './components/TeluguMusicPortal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { DeleteRoomModal } from './components/DeleteRoomModal';
 import { InstallModal } from './components/InstallModal';
@@ -663,11 +662,11 @@ export default function App() {
     return groups;
   }, [filteredMessages]);
 
-  // ── TeluguTunes Music Portal Masquerade (Always loads first on fresh app launch) ──
+  // ── K-Drama Streaming Portal Masquerade (Always loads first on fresh app launch) ──
   if (!isAdminView && !isUnlocked) {
     return (
       <>
-        <TeluguMusicPortal
+        <KDramaPortal
           onUnlockChat={() => setIsUnlocked(true)}
           isShieldMode={isPrivacyShieldActive}
           onInstallClick={openInstallPrompt}
@@ -731,14 +730,14 @@ export default function App() {
         {isPrivacyShieldActive && (
           <div className="fixed inset-0 z-[9999] bg-[#070b12] flex flex-col justify-between p-6 pointer-events-none select-none">
             <div className="relative z-10 flex items-center gap-2">
-              <span className="font-extrabold text-lg tracking-wider text-emerald-400">
-                TELUGU<span className="text-white">TUNES</span>
+              <span className="font-extrabold text-lg tracking-wider text-rose-400">
+                KD<span className="text-white">DRAMA</span>
               </span>
             </div>
             <img 
-              src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=1200&auto=format&fit=crop&q=80" 
+              src="https://static.tvmaze.com/uploads/images/original_untouched/551/1377828.jpg" 
               alt="" 
-              className="absolute inset-0 w-full h-full object-cover brightness-[0.3] filter contrast-125 pointer-events-none"
+              className="absolute inset-0 w-full h-full object-cover brightness-[0.35] filter contrast-125 pointer-events-none"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/60 to-transparent pointer-events-none" />
           </div>
@@ -761,29 +760,29 @@ export default function App() {
       {isPrivacyShieldActive && (
         <div className="fixed inset-0 z-[9999] bg-[#070b12] flex flex-col justify-between p-6 sm:p-12 pointer-events-none select-none animate-in fade-in duration-75">
           <div className="relative z-10 flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-700 flex items-center justify-center shadow-lg">
-              <span className="text-white text-xs font-bold">♪</span>
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-600 via-purple-600 to-indigo-700 flex items-center justify-center shadow-lg">
+              <span className="text-white text-xs font-bold">▶</span>
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="font-extrabold text-base tracking-wider text-emerald-400">
-                TELUGU<span className="text-white">TUNES</span>
+              <span className="font-extrabold text-base tracking-wider text-rose-400">
+                KD<span className="text-white">DRAMA</span>
               </span>
               <span className="text-[9px] uppercase tracking-widest text-slate-400 font-semibold">
-                Tollywood Audio Hub
+                Asian Stream HD
               </span>
             </div>
           </div>
           <div className="relative z-10 max-w-md space-y-2 pb-6">
-            <span className="px-2 py-0.5 bg-emerald-600 text-white rounded text-xs font-bold tracking-wide uppercase">
-              TOP STREAMING
+            <span className="px-2 py-0.5 bg-rose-600 text-white rounded text-xs font-bold tracking-wide uppercase">
+              TOP 1 GLOBAL
             </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Kissik (Pushpa 2)</h1>
-            <p className="text-xs text-emerald-300 font-medium">Devi Sri Prasad • 320kbps HD</p>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Squid Game</h1>
+            <p className="text-xs text-rose-300 font-medium">오징어 게임 • 4K ULTRA HD</p>
           </div>
           <img 
-            src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=1200&auto=format&fit=crop&q=80" 
+            src="https://static.tvmaze.com/uploads/images/original_untouched/551/1377828.jpg" 
             alt="" 
-            className="absolute inset-0 w-full h-full object-cover brightness-[0.3] filter contrast-125 pointer-events-none"
+            className="absolute inset-0 w-full h-full object-cover brightness-[0.35] filter contrast-125 pointer-events-none"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/60 to-transparent pointer-events-none" />
         </div>

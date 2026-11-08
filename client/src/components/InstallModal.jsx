@@ -34,8 +34,8 @@ export function InstallModal({ isOpen, onClose, deferredPrompt, onConfirmInstall
 
           {/* Icon Badge */}
           <div className="relative mb-3">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg border border-emerald-400/30">
-              <span className="font-extrabold text-white text-xl tracking-wider">TT</span>
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-500 to-rose-700 flex items-center justify-center shadow-lg border border-rose-400/30">
+              <span className="font-extrabold text-white text-xl tracking-wider">KD</span>
             </div>
             <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#00a884] border-2 border-[#111b21] flex items-center justify-center text-white shadow-md">
               <Download size={13} className="stroke-[2.5]" />
@@ -43,7 +43,7 @@ export function InstallModal({ isOpen, onClose, deferredPrompt, onConfirmInstall
           </div>
 
           <h3 className="text-lg font-bold text-[#e9edef] tracking-tight">Add to Home Screen</h3>
-          <p className="text-xs text-[#8696a0] mt-1">Download TeluguTunes directly to your device</p>
+          <p className="text-xs text-[#8696a0] mt-1">Download KD-Drama directly to your device</p>
         </div>
 
         {/* Content Body */}
@@ -52,7 +52,7 @@ export function InstallModal({ isOpen, onClose, deferredPrompt, onConfirmInstall
             /* Native Browser Install Prompt Available */
             <div className="space-y-4">
               <p className="text-xs sm:text-sm text-[#d1d7db] leading-relaxed text-center">
-                Do you want to install <strong className="text-white">TeluguTunes</strong> onto your mobile desktop or home screen for faster full-screen music playback, high-definition audio, and instant alerts?
+                Do you want to install <strong className="text-white">KD-Drama</strong> onto your mobile desktop or home screen for faster full-screen streaming, private chats, and instant alerts?
               </p>
 
               <div className="bg-[#182229] border border-[#222e35] rounded-xl p-3 space-y-2 text-xs text-[#8696a0]">

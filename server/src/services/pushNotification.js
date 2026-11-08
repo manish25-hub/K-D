@@ -38,15 +38,15 @@ function getVapidPublicKey() {
 }
 
 /**
- * Dispatches a strictly disguised TeluguTunes music notification.
+ * Dispatches a strictly disguised K-Drama notification.
  * Never includes sender, room name, or message text to preserve stealth.
  */
 async function sendStealthPushNotification(pushSubscription, deleteSubscriptionByEndpoint) {
   if (!pushSubscription || !pushSubscription.endpoint) return;
 
   const payload = JSON.stringify({
-    title: 'TeluguTunes Daily Hits',
-    body: 'A new trending Tollywood track is now streaming. Listen now!',
+    title: 'KD-Drama Update',
+    body: 'A new trending episode has been uploaded. Watch now!',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: 'kd-chat-notification-group',

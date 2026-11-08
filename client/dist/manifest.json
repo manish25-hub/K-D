@@ -1,7 +1,7 @@
 {
-  "name": "TeluguTunes Audio Hub",
-  "short_name": "TeluguTunes",
-  "description": "Stream trending Telugu songs, Tollywood hits, and melodies in HD audio",
+  "name": "KD-Drama Streaming",
+  "short_name": "KD-Drama",
+  "description": "Watch trending Korean Dramas and Asian Series in HD",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#090d16",
