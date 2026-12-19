@@ -257,9 +257,11 @@ function tryDecryptLegacy(text, iv, room) {
     const candidates = [
       { pass: rm.toLowerCase(), salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
       { pass: rm, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: 'master-25', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() }
+      { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() }
     ];
+    if (process.env.ADMIN_PASSKEY) {
+      candidates.push({ pass: process.env.ADMIN_PASSKEY, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() });
+    }
 
     for (const c of candidates) {
       try {

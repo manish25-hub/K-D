@@ -4,6 +4,7 @@ server/node_modules/
 server/uploads/*
 !.gitkeep
 server/data/*.db*
+server/data/vapid.json
 tools/cloudflared.exe
 .env
 .env.*

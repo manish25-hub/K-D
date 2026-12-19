@@ -79,9 +79,6 @@ export function AdminPasskeyModal({ authToken, onSuccess, onClose }) {
               />
               <KeyRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8696a0]" />
             </div>
-            <p className="text-[11px] text-[#8696a0] mt-1.5">
-              Default: <code className="bg-[#202c33] px-1.5 py-0.5 rounded text-purple-300">master-25</code>
-            </p>
           </div>
 
           <button

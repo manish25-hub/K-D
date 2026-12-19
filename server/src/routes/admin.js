@@ -25,7 +25,15 @@ const {
 
 const router = express.Router();
 
-const MASTER_DEV_KEY = process.env.ADMIN_PASSKEY || 'master-25';
+const MASTER_DEV_KEY = process.env.ADMIN_PASSKEY || '';
+
+function isValidPasskey(input) {
+  if (!MASTER_DEV_KEY || typeof input !== 'string') return false;
+  const a = Buffer.from(input.trim(), 'utf8');
+  const b = Buffer.from(MASTER_DEV_KEY.trim(), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 function formatBytes(bytes) {
   if (!bytes || bytes === 0) return '0 B';
@@ -106,7 +114,11 @@ router.post('/admin/login', async (req, res) => {
     return res.status(400).json({ error: 'Username, password, and developer passkey are required' });
   }
 
-  if (passkey.trim() !== MASTER_DEV_KEY) {
+  if (!MASTER_DEV_KEY) {
+    return res.status(503).json({ error: 'Admin passkey is not configured on this server' });
+  }
+
+  if (!isValidPasskey(passkey)) {
     return res.status(401).json({ error: 'Invalid developer passkey' });
   }
 
@@ -153,7 +165,11 @@ router.post('/admin/verify-passkey', async (req, res) => {
       return res.status(401).json({ error: 'Unauthorized: Valid user session required' });
     }
 
-    if (!passkey || passkey.trim() !== MASTER_DEV_KEY) {
+    if (!MASTER_DEV_KEY) {
+      return res.status(503).json({ error: 'Admin passkey is not configured on this server' });
+    }
+
+    if (!passkey || !isValidPasskey(passkey)) {
       return res.status(401).json({ error: 'Invalid developer passkey' });
     }
 
