@@ -18,6 +18,7 @@ import { KDramaPortal } from './components/KDramaPortal';
 import { JoinRoomModal } from './components/JoinRoomModal';
 import { DeleteRoomModal } from './components/DeleteRoomModal';
 import { InstallModal } from './components/InstallModal';
+import { LocalhostNotice } from './components/LocalhostNotice';
 import { deriveRoomKey } from './utils/crypto';
 import { formatDateDivider, isSameCalendarDay, getAvatarColor, getInitials } from './utils/formatters';
 import { subscribeUserToPush } from './utils/pushSubscription';
@@ -556,7 +557,11 @@ export default function App() {
       setIsUploading(true);
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${authToken}` },
+        body: formData
+      });
       if (!res.ok) throw new Error('Upload failed');
       const data = await res.json();
 
@@ -678,6 +683,7 @@ export default function App() {
           deferredPrompt={deferredPrompt}
           onConfirmInstall={confirmInstall}
         />
+        <LocalhostNotice />
       </>
     );
   }
@@ -743,6 +749,7 @@ export default function App() {
           </div>
         )}
         <AuthModal onAuth={handleAuth} />
+        <LocalhostNotice />
       </div>
     );
   }
@@ -1178,6 +1185,7 @@ export default function App() {
         deferredPrompt={deferredPrompt}
         onConfirmInstall={confirmInstall}
       />
+      <LocalhostNotice />
     </div>
   );
 }

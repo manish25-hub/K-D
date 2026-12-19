@@ -26,7 +26,7 @@ try {
     }
   }
 
-  const subject = process.env.VAPID_SUBJECT || 'mailto:support@kddrama.com';
+  const subject = process.env.VAPID_SUBJECT || 'mailto:noreply@localhost';
   webpush.setVapidDetails(subject, vapidKeys.publicKey, vapidKeys.privateKey);
   console.log('[WebPush] VAPID successfully initialized.');
 } catch (err) {

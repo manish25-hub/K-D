@@ -4,11 +4,26 @@ const path = require('path');
 const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
 const sharp = require('sharp');
+const { activeTokens } = require('./auth');
 
 // Disable sharp file cache to prevent memory buildup and file descriptor locking
 sharp.cache(false);
 
 const router = express.Router();
+
+function requireAuth(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  const token = authHeader.substring(7).trim();
+  const session = activeTokens.get(token);
+  if (!session || !session.username) {
+    return res.status(401).json({ error: 'Invalid or expired session' });
+  }
+  req.authUser = session.username;
+  next();
+}
 
 // Ensure uploads and temp directories exist
 const uploadsDir = path.join(__dirname, '../../uploads');
@@ -55,7 +70,7 @@ function categorizeFileType(mimetype = '') {
  * - Deletes uncompressed temporary files after Sharp processing.
  * - Safely stores non-image assets (PDFs, docs, audio/voice notes, video) without re-encoding.
  */
-router.post('/upload', upload.single('file'), async (req, res) => {
+router.post('/upload', requireAuth, upload.single('file'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });
   }

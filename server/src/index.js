@@ -69,10 +69,8 @@ app.use(
 
 // ─── 2. TIGHT CROSS-ORIGIN RESOURCE SHARING (CORS) ───
 const allowedOrigins = [
-  'https://k-d-drama.onrender.com',
   process.env.CLIENT_ORIGIN,
   process.env.RENDER_EXTERNAL_URL,
-  process.env.KOYEB_PUBLIC_DOMAIN ? `https://${process.env.KOYEB_PUBLIC_DOMAIN}` : null,
   'http://localhost:5173',
   'http://localhost:5000',
   'http://127.0.0.1:5173',
@@ -84,13 +82,6 @@ function isOriginAllowed(origin) {
   if (allowedOrigins.includes(origin)) return true;
   try {
     const url = new URL(origin);
-    if (
-      url.hostname === 'k-d-drama.onrender.com' ||
-      url.hostname.endsWith('.onrender.com') ||
-      url.hostname.endsWith('.koyeb.app')
-    ) {
-      return true;
-    }
     if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
       return true;
     }
@@ -146,9 +137,14 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 app.use('/uploads', express.static(uploadsDir, {
-  setHeaders: (res) => {
+  setHeaders: (res, filePath) => {
     res.set('Cross-Origin-Resource-Policy', 'cross-origin');
     res.set('X-Content-Type-Options', 'nosniff');
+    const ext = path.extname(filePath).toLowerCase();
+    const safeInlineExts = ['.webp', '.jpg', '.jpeg', '.png', '.gif', '.mp3', '.wav', '.ogg', '.webm', '.m4a', '.mp4'];
+    if (!safeInlineExts.includes(ext)) {
+      res.set('Content-Disposition', 'attachment');
+    }
   }
 }));
 
@@ -238,4 +234,8 @@ setupSocketIO(io);
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[K_D ROOM] Server successfully bound to port ${PORT}`);
   console.log(`[K_D ROOM] Mode: ${process.env.NODE_ENV || 'production'}`);
+  if (!process.env.RENDER_EXTERNAL_URL) {
+    console.log(`[K_D ROOM] Local testing URL: http://localhost:${PORT}`);
+    console.log('[K_D ROOM] Security notice: Using localhost for testing. The original live link can be provided by the master of the application.');
+  }
 });

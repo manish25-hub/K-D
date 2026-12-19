@@ -19,13 +19,13 @@ sqliteDb.pragma('journal_mode = WAL');
 
 if (DATABASE_URL) {
   isPostgres = true;
-  console.log('[K_D ROOM Database] Connecting to PostgreSQL (Neon.tech / Cloud)...');
+  console.log('[K_D ROOM Database] Connecting to Cloud PostgreSQL...');
   pgPool = new Pool({
     connectionString: DATABASE_URL,
-    ssl: { rejectUnauthorized: false }, // Required for Neon.tech and hosted Postgres
-    max: 20,                            // Neon connection pooling limit
+    ssl: { rejectUnauthorized: false }, // Required for hosted cloud Postgres
+    max: 20,                            // Connection pooling limit
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 15000      // 15 seconds to gracefully handle Neon compute spin-up
+    connectionTimeoutMillis: 15000      // 15 seconds to gracefully handle compute spin-up
   });
 
   pgPool.on('error', (err) => {
@@ -256,8 +256,7 @@ function tryDecryptLegacy(text, iv, room) {
     if (!rm) return null;
     const candidates = [
       { pass: rm.toLowerCase(), salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: rm, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() },
-      { pass: 'unlock-kd-chat', salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() }
+      { pass: rm, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() }
     ];
     if (process.env.ADMIN_PASSKEY) {
       candidates.push({ pass: process.env.ADMIN_PASSKEY, salt: 'kd-room-e2ee-salt-v1:' + rm.toLowerCase() });
@@ -826,7 +825,7 @@ async function getSystemStats() {
   }
 
   return {
-    databaseType: isPostgres ? 'PostgreSQL (Neon.tech)' : 'SQLite (Local)',
+    databaseType: isPostgres ? 'PostgreSQL (Cloud)' : 'SQLite (Local)',
     totalRooms: Number(stats.total_rooms || 0),
     totalUsers: Number(stats.total_users || 0),
     totalMessages: Number(stats.total_messages || 0),

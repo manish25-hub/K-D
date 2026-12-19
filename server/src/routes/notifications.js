@@ -22,25 +22,21 @@ router.get('/notifications/vapid-public-key', (req, res) => {
  * Registers or updates a browser push subscription for a user and room
  */
 router.post('/notifications/subscribe', async (req, res) => {
-  const { subscription, username: bodyUsername, room } = req.body;
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  const token = authHeader.substring(7).trim();
+  const session = activeTokens.get(token);
+  if (!session || !session.username) {
+    return res.status(401).json({ error: 'Invalid or expired session' });
+  }
+  const username = session.username;
+
+  const { subscription, room } = req.body || {};
 
   if (!subscription || !subscription.endpoint) {
     return res.status(400).json({ error: 'Valid push subscription object required' });
-  }
-
-  // Determine username from auth header or request body
-  let username = bodyUsername;
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    const session = activeTokens.get(token);
-    if (session && session.username) {
-      username = session.username;
-    }
-  }
-
-  if (!username) {
-    return res.status(400).json({ error: 'Username is required to associate push subscription' });
   }
 
   try {

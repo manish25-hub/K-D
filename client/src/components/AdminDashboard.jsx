@@ -294,7 +294,7 @@ export function AdminDashboard({ authToken, onClose, onJoinRoom }) {
                   </span>
                 </h2>
                 <p className="text-xs text-[#8696a0]">
-                  Database: <span className="text-purple-300 font-mono font-medium">{stats?.databaseType || 'PostgreSQL (Neon.tech)'}</span> • Uploads stored strictly on server disk
+                  Database: <span className="text-purple-300 font-mono font-medium">{stats?.databaseType || 'PostgreSQL (Cloud)'}</span> • Uploads stored strictly on server disk
                 </p>
               </div>
             </div>
