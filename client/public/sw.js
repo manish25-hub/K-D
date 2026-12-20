@@ -1,5 +1,5 @@
 // KD-Drama Service Worker with Background Push Engine & PWA Support
-const CACHE_NAME = 'kd-drama-v8';
+const CACHE_NAME = 'kd-drama-v9';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

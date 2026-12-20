@@ -17,10 +17,28 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 /**
+ * Compares two Uint8Array / ArrayBuffer keys byte-for-byte.
+ */
+function keysMatch(existingKeyBuffer, expectedKeyBytes) {
+  if (!existingKeyBuffer || !expectedKeyBytes) return false;
+  const existingBytes = new Uint8Array(existingKeyBuffer);
+  if (existingBytes.length !== expectedKeyBytes.length) return false;
+  for (let i = 0; i < existingBytes.length; i++) {
+    if (existingBytes[i] !== expectedKeyBytes[i]) return false;
+  }
+  return true;
+}
+
+/**
  * Registers the browser push subscription and syncs it with the backend database.
+ * Automatically replaces stale subscriptions if the server VAPID public key changed.
  */
 export async function subscribeUserToPush(username, room, authToken) {
   if (typeof window === 'undefined') return null;
+  if (!authToken) {
+    console.log('[WebPush] Skipping subscription sync: missing auth token.');
+    return null;
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     console.log('[WebPush] Push notifications are not supported by this browser.');
     return null;
@@ -44,10 +62,10 @@ export async function subscribeUserToPush(username, room, authToken) {
       return null;
     }
 
-    // Fetch server VAPID public key
-    const keyRes = await fetch('/api/notifications/vapid-public-key');
+    // Fetch current server VAPID public key (bypass cache so key rotations apply immediately)
+    const keyRes = await fetch('/api/notifications/vapid-public-key', { cache: 'no-store' });
     if (!keyRes.ok) {
-      console.warn('[WebPush] Failed to fetch VAPID public key.');
+      console.warn('[WebPush] Failed to fetch VAPID public key:', keyRes.status);
       return null;
     }
     const keyData = await keyRes.json();
@@ -56,31 +74,48 @@ export async function subscribeUserToPush(username, room, authToken) {
       return null;
     }
 
-    // Subscribe or retrieve existing subscription
+    const convertedVapidKey = urlBase64ToUint8Array(keyData.publicKey);
+
+    // Retrieve existing subscription and re-subscribe if VAPID key changed
     let subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      const existingKey = subscription.options?.applicationServerKey;
+      if (!keysMatch(existingKey, convertedVapidKey)) {
+        console.log('[WebPush] Server VAPID key changed. Refreshing push subscription...');
+        try {
+          await subscription.unsubscribe();
+        } catch (unsubErr) {
+          console.warn('[WebPush] Failed to unsubscribe stale subscription:', unsubErr);
+        }
+        subscription = null;
+      }
+    }
+
     if (!subscription) {
-      const convertedVapidKey = urlBase64ToUint8Array(keyData.publicKey);
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: convertedVapidKey
       });
     }
 
-    // Save subscription in backend database
-    const headers = { 'Content-Type': 'application/json' };
-    if (authToken) {
-      headers['Authorization'] = `Bearer ${authToken}`;
-    }
-
-    await fetch('/api/notifications/subscribe', {
+    // Save subscription in backend database (authenticated)
+    const saveRes = await fetch('/api/notifications/subscribe', {
       method: 'POST',
-      headers,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`
+      },
       body: JSON.stringify({
         subscription,
         username,
         room
       })
     });
+
+    if (!saveRes.ok) {
+      console.warn('[WebPush] Failed to sync push subscription with server:', saveRes.status);
+      return null;
+    }
 
     console.log('[WebPush] Push subscription synced successfully for user:', username);
     return subscription;
